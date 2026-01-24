@@ -197,6 +197,155 @@
             color: #e94560;
         }
 
+        .flag-controls {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn-flag {
+            border: none;
+            border-radius: 20px;
+            padding: 10px 16px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .btn-flag:active {
+            transform: scale(0.93);
+        }
+
+        .btn-flag-harsh {
+            background: #ff9800;
+            color: #000;
+        }
+
+        .btn-flag-danger {
+            background: #f44336;
+            color: #fff;
+        }
+
+        .btn-flag-soft {
+            background: #4caf50;
+            color: #fff;
+        }
+
+        .flag-confirm {
+            margin-top: 8px;
+            font-size: 0.75rem;
+            color: #aaa;
+            text-align: center;
+        }
+
+        .feedback-section {
+            padding: 0 20px 20px;
+        }
+
+        .feedback-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .feedback-header h2 {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .feedback-actions {
+            display: flex;
+            gap: 8px;
+            padding-bottom: 8px;
+        }
+
+        .btn-small {
+            background: #0f3460;
+            color: #aaa;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+
+        .feedback-list {
+            display: none;
+        }
+
+        .feedback-list.open {
+            display: block;
+        }
+
+        .feedback-item {
+            background: #16213e;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 6px;
+            font-size: 0.75rem;
+            border-left: 3px solid #666;
+        }
+
+        .feedback-item.type-harsh { border-left-color: #ff9800; }
+        .feedback-item.type-danger { border-left-color: #f44336; }
+        .feedback-item.type-soft { border-left-color: #4caf50; }
+
+        .feedback-item .fb-time { color: #888; }
+        .feedback-item .fb-type { font-weight: 700; }
+        .feedback-item .fb-data { color: #aaa; margin-top: 4px; font-family: monospace; font-size: 0.65rem; }
+
+        .debug-section {
+            margin: 0 20px 16px;
+            background: #0d1b2a;
+            border: 1px solid #1b4332;
+            border-radius: 8px;
+            padding: 12px;
+            font-family: monospace;
+            font-size: 0.7rem;
+            color: #8bc34a;
+        }
+
+        .debug-header {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #4caf50;
+            margin-bottom: 8px;
+        }
+
+        .debug-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px 16px;
+        }
+
+        .debug-label {
+            color: #666;
+        }
+
+        .debug-log-label {
+            margin-top: 8px;
+            color: #666;
+            font-size: 0.65rem;
+        }
+
+        .debug-log {
+            max-height: 100px;
+            overflow-y: auto;
+            margin-top: 4px;
+            font-size: 0.65rem;
+            color: #ff9800;
+        }
+
+        .debug-log div {
+            padding: 1px 0;
+        }
+
         @media (orientation: landscape) {
             .gauges-row {
                 padding: 10px;
@@ -215,7 +364,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>Driver Score</h1>
+        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v0.5</span></h1>
         <div class="score-display score-good" id="scoreDisplay">100</div>
     </div>
 
@@ -257,6 +406,42 @@
 
     <div class="controls">
         <button class="btn-trip" id="btnTrip">Start Trip</button>
+        <div class="flag-controls" id="flagControls" style="display:none;">
+            <button class="btn-flag btn-flag-harsh" id="btnTooHarsh">Too Harsh</button>
+            <button class="btn-flag btn-flag-danger" id="btnFeltDangerous">Felt Dangerous</button>
+            <button class="btn-flag btn-flag-soft" id="btnTooSoft">Not Flagged</button>
+        </div>
+        <div class="flag-confirm" id="flagConfirm" style="display:none;"></div>
+    </div>
+
+    <div class="debug-section" id="debugSection">
+        <div class="debug-header">Debug Info</div>
+        <div class="debug-grid">
+            <div><span class="debug-label">Filtered Long:</span> <span id="dbgLong">0</span>g</div>
+            <div><span class="debug-label">Filtered Lat:</span> <span id="dbgLat">0</span>g</div>
+            <div><span class="debug-label">Jerk:</span> <span id="dbgJerk">0</span> m/s³</div>
+            <div><span class="debug-label">Penalty Total:</span> <span id="dbgPenalty">0</span></div>
+            <div><span class="debug-label">Penalty Rate:</span> <span id="dbgRate">0</span>/min</div>
+            <div><span class="debug-label">Brake sustain:</span> <span id="dbgBrakeSus">-</span></div>
+            <div><span class="debug-label">Accel sustain:</span> <span id="dbgAccelSus">-</span></div>
+            <div><span class="debug-label">Corner sustain:</span> <span id="dbgCornerSus">-</span></div>
+        </div>
+        <div class="debug-log-label">Event Log:</div>
+        <div class="debug-log" id="debugLog"></div>
+    </div>
+
+    <div class="feedback-section">
+        <div class="feedback-header" id="feedbackHeader">
+            <h2>Feedback Log</h2>
+            <span class="history-toggle" id="feedbackToggle">Show</span>
+        </div>
+        <div class="feedback-list" id="feedbackList">
+            <div class="feedback-actions">
+                <button class="btn-small" id="btnExportFeedback">Copy to Clipboard</button>
+                <button class="btn-small" id="btnClearFeedback">Clear All</button>
+            </div>
+            <div id="feedbackItems"></div>
+        </div>
     </div>
 
     <div class="history-section">
@@ -275,11 +460,23 @@
 
     <script>
         const G = 9.81;
-        const HARSH_BRAKE_THRESHOLD = 0.4;
-        const HARSH_ACCEL_THRESHOLD = 0.4;
-        const HARSH_CORNER_THRESHOLD = 0.4;
-        const JERK_THRESHOLD = 5;
-        const LOW_PASS_ALPHA = 0.3;
+        const HARSH_BRAKE_THRESHOLD = 0.35;  // g - industry ~0.3-0.45g, sustained duration filters taps
+        const HARSH_ACCEL_THRESHOLD = 0.4;   // g - slightly higher as accel less safety-critical
+        const HARSH_CORNER_THRESHOLD = 0.38; // g - between brake and accel
+        const DEAD_ZONE = 0.15;              // g - ignore below this (road vibration/taps)
+        const JERK_THRESHOLD = 30;           // m/s³ - phone pickup ~40-50, road bumps ~15-25
+        const LOW_PASS_ALPHA = 0.2;          // lower = smoother (more lag, less noise)
+        const MIN_EVENT_DURATION = 500;      // ms - force must be sustained this long
+        const HARSH_COOLDOWN = 2000;         // ms - between counting same event type
+
+        // Penalty points per event type
+        const PENALTY_HARSH_BRAKE = 5;
+        const PENALTY_HARSH_ACCEL = 3;
+        const PENALTY_HARSH_CORNER = 4;
+        const PENALTY_JERK_PER_SEC = 0.3;
+
+        // Score decay constant (higher = more forgiving)
+        const SCORE_K = 3;
 
         let running = false;
         let score = 100;
@@ -288,6 +485,7 @@
         let peakLat = 0;
         let tripStart = null;
         let durationInterval = null;
+        let totalPenalty = 0;
 
         let prevAccel = { x: 0, y: 0, z: 0 };
         let filteredAccel = { x: 0, y: 0, z: 0 };
@@ -296,11 +494,23 @@
         let currentLongG = 0;
         let currentLatG = 0;
 
-        // Cooldown to avoid counting the same harsh event multiple times
+        // Jerk window: store accel history and compute over 300ms
+        const JERK_WINDOW = 300; // ms
+        let accelHistory = []; // [{x, y, z, t}]
+
+        // Sustained event tracking - force must exceed threshold for MIN_EVENT_DURATION
+        let brakeExceedStart = 0;
+        let accelExceedStart = 0;
+        let cornerExceedStart = 0;
+        let brakeEventFired = false;
+        let accelEventFired = false;
+        let cornerEventFired = false;
+
+        // Cooldown timestamps
         let lastHarshBrake = 0;
         let lastHarshAccel = 0;
         let lastHarshCorner = 0;
-        const HARSH_COOLDOWN = 1000; // ms
+        let lastJerkLog = 0;
 
         const scoreDisplay = document.getElementById('scoreDisplay');
         const valueLong = document.getElementById('valueLong');
@@ -315,6 +525,25 @@
         const historyToggle = document.getElementById('historyToggle');
         const historyList = document.getElementById('historyList');
         const notice = document.getElementById('notice');
+
+        const dbgLong = document.getElementById('dbgLong');
+        const dbgLat = document.getElementById('dbgLat');
+        const dbgJerk = document.getElementById('dbgJerk');
+        const dbgPenalty = document.getElementById('dbgPenalty');
+        const dbgRate = document.getElementById('dbgRate');
+        const dbgBrakeSus = document.getElementById('dbgBrakeSus');
+        const dbgAccelSus = document.getElementById('dbgAccelSus');
+        const dbgCornerSus = document.getElementById('dbgCornerSus');
+        const debugLog = document.getElementById('debugLog');
+
+        function logEvent(msg) {
+            const el = document.createElement('div');
+            const t = new Date();
+            el.textContent = t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}) + ' ' + msg;
+            debugLog.prepend(el);
+            // Keep max 20 entries
+            while (debugLog.children.length > 20) debugLog.removeChild(debugLog.lastChild);
+        }
 
         const canvasLong = document.getElementById('gaugeLongitudinal');
         const canvasLat = document.getElementById('gaugeLateral');
@@ -447,49 +676,99 @@
             currentLongG = filteredAccel.y / G;
             currentLatG = filteredAccel.x / G;
 
-            // Jerk calculation
-            if (dt > 0 && prevTime > 0) {
-                const dx = (filteredAccel.x - prevAccel.x) / dt;
-                const dy = (filteredAccel.y - prevAccel.y) / dt;
-                const dz = (filteredAccel.z - prevAccel.z) / dt;
-                currentJerk = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            // Jerk calculation over 300ms window (not sample-to-sample)
+            accelHistory.push({ x: filteredAccel.x, y: filteredAccel.y, z: filteredAccel.z, t: now });
+            // Remove entries older than window
+            while (accelHistory.length > 1 && now - accelHistory[0].t > JERK_WINDOW) {
+                accelHistory.shift();
+            }
+            if (accelHistory.length >= 2) {
+                const oldest = accelHistory[0];
+                const newest = accelHistory[accelHistory.length - 1];
+                const windowDt = (newest.t - oldest.t) / 1000;
+                if (windowDt > 0.05) { // need at least 50ms of data
+                    const dx = (newest.x - oldest.x) / windowDt;
+                    const dy = (newest.y - oldest.y) / windowDt;
+                    const dz = (newest.z - oldest.z) / windowDt;
+                    currentJerk = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                }
             }
 
             prevAccel = { ...filteredAccel };
 
-            // Peak tracking
+            // Dead zone: ignore low-magnitude readings (taps, vibration, road noise)
             const absLong = Math.abs(currentLongG);
             const absLat = Math.abs(currentLatG);
-            if (absLong > peakLong) peakLong = absLong;
-            if (absLat > peakLat) peakLat = absLat;
+            const effectiveLong = absLong > DEAD_ZONE ? currentLongG : 0;
+            const effectiveLat = absLat > DEAD_ZONE ? currentLatG : 0;
 
-            // Harsh event detection with cooldown
+            // Peak tracking (only above dead zone)
+            if (absLong > DEAD_ZONE && absLong > peakLong) peakLong = absLong;
+            if (absLat > DEAD_ZONE && absLat > peakLat) peakLat = absLat;
+
+            // Sustained harsh event detection
             const nowMs = Date.now();
 
-            if (currentLongG < -HARSH_BRAKE_THRESHOLD && nowMs - lastHarshBrake > HARSH_COOLDOWN) {
-                harshEvents++;
-                score = Math.max(0, score - 2);
-                lastHarshBrake = nowMs;
+            // Harsh braking: must sustain > threshold for MIN_EVENT_DURATION
+            if (effectiveLong < -HARSH_BRAKE_THRESHOLD) {
+                if (!brakeExceedStart) brakeExceedStart = nowMs;
+                if (!brakeEventFired && nowMs - brakeExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshBrake > HARSH_COOLDOWN) {
+                    harshEvents++;
+                    totalPenalty += PENALTY_HARSH_BRAKE;
+                    lastHarshBrake = nowMs;
+                    brakeEventFired = true;
+                    logEvent('HARSH BRAKE: ' + effectiveLong.toFixed(3) + 'g (sustained ' + (nowMs - brakeExceedStart) + 'ms)');
+                }
+            } else {
+                brakeExceedStart = 0;
+                brakeEventFired = false;
             }
 
-            if (currentLongG > HARSH_ACCEL_THRESHOLD && nowMs - lastHarshAccel > HARSH_COOLDOWN) {
-                harshEvents++;
-                score = Math.max(0, score - 1);
-                lastHarshAccel = nowMs;
+            // Harsh acceleration
+            if (effectiveLong > HARSH_ACCEL_THRESHOLD) {
+                if (!accelExceedStart) accelExceedStart = nowMs;
+                if (!accelEventFired && nowMs - accelExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshAccel > HARSH_COOLDOWN) {
+                    harshEvents++;
+                    totalPenalty += PENALTY_HARSH_ACCEL;
+                    lastHarshAccel = nowMs;
+                    accelEventFired = true;
+                    logEvent('HARSH ACCEL: ' + effectiveLong.toFixed(3) + 'g (sustained ' + (nowMs - accelExceedStart) + 'ms)');
+                }
+            } else {
+                accelExceedStart = 0;
+                accelEventFired = false;
             }
 
-            if (absLat > HARSH_CORNER_THRESHOLD && nowMs - lastHarshCorner > HARSH_COOLDOWN) {
-                harshEvents++;
-                score = Math.max(0, score - 1.5);
-                lastHarshCorner = nowMs;
+            // Harsh cornering
+            if (Math.abs(effectiveLat) > HARSH_CORNER_THRESHOLD) {
+                if (!cornerExceedStart) cornerExceedStart = nowMs;
+                if (!cornerEventFired && nowMs - cornerExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshCorner > HARSH_COOLDOWN) {
+                    harshEvents++;
+                    totalPenalty += PENALTY_HARSH_CORNER;
+                    lastHarshCorner = nowMs;
+                    cornerEventFired = true;
+                    logEvent('HARSH CORNER: ' + effectiveLat.toFixed(3) + 'g (sustained ' + (nowMs - cornerExceedStart) + 'ms)');
+                }
+            } else {
+                cornerExceedStart = 0;
+                cornerEventFired = false;
             }
 
-            // Jerk penalty
+            // Jerk penalty (continuous, small)
             if (currentJerk > JERK_THRESHOLD && dt > 0) {
-                score = Math.max(0, score - 0.05);
+                totalPenalty += PENALTY_JERK_PER_SEC * dt;
+                if (nowMs - lastJerkLog > 1000) {
+                    logEvent('JERK: ' + currentJerk.toFixed(1) + ' m/s³');
+                    lastJerkLog = nowMs;
+                }
             }
 
-            score = Math.min(100, Math.max(0, score));
+            // Time-normalized score: score = 100 * e^(-penaltyRate / k)
+            // penaltyRate = totalPenalty / tripMinutes
+            // Longer smooth driving dilutes penalties naturally
+            const tripMinutes = Math.max(0.1, (nowMs - tripStart) / 60000);
+            const penaltyRate = totalPenalty / tripMinutes;
+            score = 100 * Math.exp(-penaltyRate / SCORE_K);
 
             // Update UI
             valueLong.textContent = currentLongG.toFixed(2) + 'g';
@@ -498,6 +777,16 @@
             statPeakLong.textContent = peakLong.toFixed(2);
             statPeakLat.textContent = peakLat.toFixed(2);
             statEvents.textContent = harshEvents;
+
+            // Debug display
+            dbgLong.textContent = effectiveLong.toFixed(3);
+            dbgLat.textContent = effectiveLat.toFixed(3);
+            dbgJerk.textContent = currentJerk.toFixed(1);
+            dbgPenalty.textContent = totalPenalty.toFixed(2);
+            dbgRate.textContent = penaltyRate.toFixed(3);
+            dbgBrakeSus.textContent = brakeExceedStart ? (nowMs - brakeExceedStart) + 'ms' : '-';
+            dbgAccelSus.textContent = accelExceedStart ? (nowMs - accelExceedStart) + 'ms' : '-';
+            dbgCornerSus.textContent = cornerExceedStart ? (nowMs - cornerExceedStart) + 'ms' : '-';
 
             updateScoreDisplay();
             updateGauges();
@@ -527,6 +816,7 @@
         function startTrip() {
             score = 100;
             harshEvents = 0;
+            totalPenalty = 0;
             peakLong = 0;
             peakLat = 0;
             currentJerk = 0;
@@ -538,12 +828,22 @@
             lastHarshBrake = 0;
             lastHarshAccel = 0;
             lastHarshCorner = 0;
+            brakeExceedStart = 0;
+            accelExceedStart = 0;
+            cornerExceedStart = 0;
+            brakeEventFired = false;
+            accelEventFired = false;
+            cornerEventFired = false;
+            lastJerkLog = 0;
+            accelHistory = [];
+            debugLog.innerHTML = '';
 
             tripStart = Date.now();
             running = true;
 
             btnTrip.textContent = 'Stop Trip';
             btnTrip.classList.add('active');
+            flagControls.style.display = 'flex';
 
             updateScoreDisplay();
             statJerk.textContent = '0.0';
@@ -564,6 +864,7 @@
 
             btnTrip.textContent = 'Start Trip';
             btnTrip.classList.remove('active');
+            flagControls.style.display = 'none';
 
             const duration = Date.now() - tripStart;
 
@@ -627,8 +928,92 @@
             historyToggle.textContent = open ? 'Hide' : 'Show';
         });
 
+        // Feedback system
+        const flagControls = document.getElementById('flagControls');
+        const flagConfirm = document.getElementById('flagConfirm');
+        const btnTooHarsh = document.getElementById('btnTooHarsh');
+        const btnFeltDangerous = document.getElementById('btnFeltDangerous');
+        const btnTooSoft = document.getElementById('btnTooSoft');
+        const feedbackHeader = document.getElementById('feedbackHeader');
+        const feedbackToggle = document.getElementById('feedbackToggle');
+        const feedbackList = document.getElementById('feedbackList');
+        const feedbackItems = document.getElementById('feedbackItems');
+        const btnExportFeedback = document.getElementById('btnExportFeedback');
+        const btnClearFeedback = document.getElementById('btnClearFeedback');
+
+        function flagEvent(type) {
+            const entry = {
+                type: type,
+                time: new Date().toISOString(),
+                tripElapsed: tripStart ? formatDuration(Date.now() - tripStart) : '?',
+                longG: currentLongG.toFixed(3),
+                latG: currentLatG.toFixed(3),
+                jerk: currentJerk.toFixed(1),
+                score: Math.round(score),
+                totalPenalty: totalPenalty.toFixed(2),
+                harshEvents: harshEvents,
+                peakLong: peakLong.toFixed(3),
+                peakLat: peakLat.toFixed(3)
+            };
+            const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
+            feedback.push(entry);
+            localStorage.setItem('driverFeedback', JSON.stringify(feedback));
+
+            flagConfirm.textContent = 'Flagged: ' + type + ' at ' + entry.tripElapsed;
+            flagConfirm.style.display = 'block';
+            setTimeout(() => { flagConfirm.style.display = 'none'; }, 2000);
+
+            renderFeedback();
+        }
+
+        btnTooHarsh.addEventListener('click', () => flagEvent('too-harsh'));
+        btnFeltDangerous.addEventListener('click', () => flagEvent('felt-dangerous'));
+        btnTooSoft.addEventListener('click', () => flagEvent('not-flagged'));
+
+        function renderFeedback() {
+            const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
+            if (feedback.length === 0) {
+                feedbackItems.innerHTML = '<p style="color:#666; font-size:0.75rem;">No feedback yet. Use the flag buttons during a trip.</p>';
+                return;
+            }
+            feedbackItems.innerHTML = feedback.slice().reverse().map(fb => {
+                const d = new Date(fb.time);
+                const timeStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+                const typeLabel = fb.type === 'too-harsh' ? 'Scored Too Harsh' : fb.type === 'felt-dangerous' ? 'Felt Dangerous' : 'No Issue (smooth)';
+                return `<div class="feedback-item type-${fb.type === 'too-harsh' ? 'harsh' : fb.type === 'felt-dangerous' ? 'danger' : 'soft'}">
+                    <span class="fb-time">${timeStr}</span> &middot; <span class="fb-type">${typeLabel}</span><br>
+                    <div class="fb-data">trip ${fb.tripElapsed} | longG:${fb.longG} latG:${fb.latG} jerk:${fb.jerk} | score:${fb.score} penalty:${fb.totalPenalty} events:${fb.harshEvents} | peakL:${fb.peakLong} peakLat:${fb.peakLat}</div>
+                </div>`;
+            }).join('');
+        }
+
+        feedbackHeader.addEventListener('click', () => {
+            const open = feedbackList.classList.toggle('open');
+            feedbackToggle.textContent = open ? 'Hide' : 'Show';
+        });
+
+        btnExportFeedback.addEventListener('click', () => {
+            const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
+            const text = JSON.stringify(feedback, null, 2);
+            navigator.clipboard.writeText(text).then(() => {
+                btnExportFeedback.textContent = 'Copied!';
+                setTimeout(() => { btnExportFeedback.textContent = 'Copy to Clipboard'; }, 1500);
+            }).catch(() => {
+                // Fallback: show in prompt
+                prompt('Copy this JSON:', text);
+            });
+        });
+
+        btnClearFeedback.addEventListener('click', () => {
+            if (confirm('Clear all feedback data?')) {
+                localStorage.removeItem('driverFeedback');
+                renderFeedback();
+            }
+        });
+
         // Init
         renderHistory();
+        renderFeedback();
         updateGauges();
         updateScoreDisplay();
         checkSensorSupport();
