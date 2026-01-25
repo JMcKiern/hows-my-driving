@@ -115,7 +115,7 @@
         const PENALTY_HARSH_ACCEL_BASE = 3;
         const PENALTY_HARSH_CORNER_BASE = 4;
         const PENALTY_JERK_PER_SEC = 0.3;
-        const CONTINUOUS_G_PENALTY_PER_SEC = 2.0;  // continuous penalty while above threshold
+        const CONTINUOUS_G_PENALTY_PER_SEC = 0.8;  // continuous penalty while above threshold
         const SCORE_K = 3;
 
         function scaledPenalty(basePenalty, magnitude, threshold) {
@@ -284,8 +284,8 @@
             {
                 name: "Aggressive City Driving",
                 description: "3 minutes of city driving with multiple harsh brakes and corners. Simulates stop-and-go traffic with impatient driving.",
-                expectedScore: { min: 20, max: 55 },
-                expectedDescription: "Low score - multiple harsh events + continuous penalty",
+                expectedScore: { min: 0, max: 15 },
+                expectedDescription: "Very low score - multiple harsh events in short trip",
                 durationMs: 3 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -356,8 +356,8 @@
             {
                 name: "Rough Start, Smooth Finish",
                 description: "5 minutes where first 2 minutes have harsh events but last 3 minutes are smooth. Tests score recovery.",
-                expectedScore: { min: 35, max: 65 },
-                expectedDescription: "Moderate score - early problems, smooth recovery",
+                expectedScore: { min: 0, max: 20 },
+                expectedDescription: "Low score - early harsh driving dominates despite recovery",
                 durationMs: 5 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -429,8 +429,8 @@
             {
                 name: "Extreme Emergency Braking",
                 description: "One emergency brake at -0.8g. Should be heavily penalized with scaled event + continuous penalty.",
-                expectedScore: { min: 50, max: 75 },
-                expectedDescription: "Lower score due to extreme g-force scaling + continuous penalty",
+                expectedScore: { min: 35, max: 55 },
+                expectedDescription: "Moderate-low score due to extreme g-force scaling + continuous penalty",
                 durationMs: 5 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];

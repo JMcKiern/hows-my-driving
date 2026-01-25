@@ -601,7 +601,7 @@
 
         // Continuous penalty - applied every frame while above threshold (in addition to events)
         // This ensures high g-forces are penalized even if they fluctuate and don't trigger sustained events
-        const CONTINUOUS_G_PENALTY_PER_SEC = 2.0;  // penalty per second while above threshold
+        const CONTINUOUS_G_PENALTY_PER_SEC = 0.8;  // penalty per second while above threshold
 
         // Score decay constant
         const SCORE_K = 3;
