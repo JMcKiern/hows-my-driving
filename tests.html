@@ -102,19 +102,20 @@
     <div id="testResults"></div>
 
     <script>
-        // ==================== SCORING ENGINE (copied from main app) ====================
+        // ==================== SCORING ENGINE (copied from main app v0.7) ====================
         const G = 9.81;
         const HARSH_BRAKE_THRESHOLD = 0.30;
         const HARSH_ACCEL_THRESHOLD = 0.35;
         const HARSH_CORNER_THRESHOLD = 0.32;
-        const DEAD_ZONE = 0.12;
+        const DEAD_ZONE = 0.10;              // lowered from 0.12
         const JERK_THRESHOLD = 25;
-        const MIN_EVENT_DURATION = 300;
+        const MIN_EVENT_DURATION = 150;      // reduced from 300
         const HARSH_COOLDOWN = 2000;
         const PENALTY_HARSH_BRAKE_BASE = 5;
         const PENALTY_HARSH_ACCEL_BASE = 3;
         const PENALTY_HARSH_CORNER_BASE = 4;
         const PENALTY_JERK_PER_SEC = 0.3;
+        const CONTINUOUS_G_PENALTY_PER_SEC = 0.8;  // continuous penalty while above threshold
         const SCORE_K = 3;
 
         function scaledPenalty(basePenalty, magnitude, threshold) {
@@ -205,16 +206,24 @@
                     cornerEventFired = false;
                 }
 
+                // Continuous g-force penalty (every sample while above threshold)
+                const dt = 0.1; // 100ms sample interval
+                if (absLong > HARSH_BRAKE_THRESHOLD) {
+                    const excess = (absLong - HARSH_BRAKE_THRESHOLD) / HARSH_BRAKE_THRESHOLD;
+                    totalPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
+                }
+                if (absLat > HARSH_CORNER_THRESHOLD) {
+                    const excess = (absLat - HARSH_CORNER_THRESHOLD) / HARSH_CORNER_THRESHOLD;
+                    totalPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
+                }
+
                 // Jerk penalty (every 100ms for continuous jerk)
                 if (jerk > JERK_THRESHOLD) {
-                    const dt = (t - lastJerkPenaltyTime) / 1000;
-                    if (dt > 0) {
-                        totalPenalty += PENALTY_JERK_PER_SEC * Math.min(dt, 0.1);
-                        if (t - lastJerkPenaltyTime > 1000) {
-                            events.push({ t, type: 'jerk', msg: `JERK: ${jerk.toFixed(1)} m/s³` });
-                        }
+                    totalPenalty += PENALTY_JERK_PER_SEC * dt;
+                    if (t - lastJerkPenaltyTime > 1000) {
+                        events.push({ t, type: 'jerk', msg: `JERK: ${jerk.toFixed(1)} m/s³` });
+                        lastJerkPenaltyTime = t;
                     }
-                    lastJerkPenaltyTime = t;
                 }
             }
 
@@ -256,8 +265,8 @@
             {
                 name: "Single Hard Brake",
                 description: "5 minutes of smooth driving with one hard brake event (-0.5g for 500ms) at the 2 minute mark.",
-                expectedScore: { min: 75, max: 90 },
-                expectedDescription: "Good score with one harsh event penalty",
+                expectedScore: { min: 65, max: 85 },
+                expectedDescription: "Good score with one harsh event + continuous penalty",
                 durationMs: 5 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -275,8 +284,8 @@
             {
                 name: "Aggressive City Driving",
                 description: "3 minutes of city driving with multiple harsh brakes and corners. Simulates stop-and-go traffic with impatient driving.",
-                expectedScore: { min: 40, max: 65 },
-                expectedDescription: "Mediocre score - multiple harsh events detected",
+                expectedScore: { min: 0, max: 15 },
+                expectedDescription: "Very low score - multiple harsh events in short trip",
                 durationMs: 3 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -302,8 +311,8 @@
             {
                 name: "Very Aggressive / Dangerous Driving",
                 description: "2 minutes of extremely aggressive driving with constant harsh events and high g-forces.",
-                expectedScore: { min: 10, max: 35 },
-                expectedDescription: "Poor score - dangerous driving pattern",
+                expectedScore: { min: 0, max: 15 },
+                expectedDescription: "Very poor score - dangerous driving pattern",
                 durationMs: 2 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -347,8 +356,8 @@
             {
                 name: "Rough Start, Smooth Finish",
                 description: "5 minutes where first 2 minutes have harsh events but last 3 minutes are smooth. Tests score recovery.",
-                expectedScore: { min: 55, max: 75 },
-                expectedDescription: "Moderate score - early problems, smooth recovery",
+                expectedScore: { min: 0, max: 20 },
+                expectedDescription: "Low score - early harsh driving dominates despite recovery",
                 durationMs: 5 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -398,9 +407,9 @@
             },
             {
                 name: "Brief Spikes (Not Sustained)",
-                description: "High g-forces that don't last 300ms - should NOT trigger harsh events due to sustained duration filter.",
-                expectedScore: { min: 85, max: 100 },
-                expectedDescription: "High score - brief spikes filtered out",
+                description: "High g-forces that don't last 150ms - should NOT trigger harsh events but WILL incur continuous penalty.",
+                expectedScore: { min: 60, max: 85 },
+                expectedDescription: "Moderate score - brief spikes penalized continuously but no events",
                 durationMs: 3 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -408,8 +417,8 @@
                         let longG = (Math.random() - 0.5) * 0.1;
                         let latG = (Math.random() - 0.5) * 0.1;
 
-                        // Brief 200ms spikes every 10 seconds (below 300ms threshold)
-                        if (t % 10000 < 200) {
+                        // Brief 100ms spikes every 10 seconds (below 150ms threshold)
+                        if (t % 10000 < 100) {
                             longG = -0.6;
                         }
                         samples.push({ t, longG, latG, jerk: 8 });
@@ -419,9 +428,9 @@
             },
             {
                 name: "Extreme Emergency Braking",
-                description: "One emergency brake at -0.8g. Should be heavily penalized with scaled penalty.",
-                expectedScore: { min: 60, max: 80 },
-                expectedDescription: "Lower score due to extreme g-force scaling",
+                description: "One emergency brake at -0.8g. Should be heavily penalized with scaled event + continuous penalty.",
+                expectedScore: { min: 35, max: 55 },
+                expectedDescription: "Moderate-low score due to extreme g-force scaling + continuous penalty",
                 durationMs: 5 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
@@ -438,7 +447,7 @@
             },
             {
                 name: "Dead Zone Verification",
-                description: "Constant g-forces at 0.1g (below 0.12g dead zone). Should register as no movement.",
+                description: "Constant g-forces at 0.08g (below 0.10g dead zone). Should register as no movement.",
                 expectedScore: { min: 98, max: 100 },
                 expectedDescription: "Perfect score - all readings in dead zone",
                 durationMs: 2 * 60 * 1000,
@@ -447,8 +456,8 @@
                     for (let t = 0; t < 2 * 60 * 1000; t += 100) {
                         samples.push({
                             t,
-                            longG: 0.1,  // Just below dead zone
-                            latG: -0.1,
+                            longG: 0.08,  // Just below dead zone (0.10g)
+                            latG: -0.08,
                             jerk: 5
                         });
                     }
