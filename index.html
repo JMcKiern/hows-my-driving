@@ -129,72 +129,38 @@
             border-color: #e94560;
         }
 
-        .history-section {
-            padding: 0 20px 20px;
+        .btn-trip.calibrating {
+            background: #ff9800;
+            border-color: #ff9800;
         }
 
-        .history-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px 0;
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .history-header h2 {
-            font-size: 1rem;
-            font-weight: 600;
-        }
-
-        .history-toggle {
-            font-size: 0.8rem;
-            color: #888;
-        }
-
-        .history-list {
+        .calibration-notice {
+            margin-top: 12px;
+            padding: 12px;
+            background: #2d2d44;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #ffeb3b;
             display: none;
         }
 
-        .history-list.open {
+        .calibration-notice.show {
             display: block;
         }
 
-        .history-item {
-            background: #16213e;
-            border-radius: 8px;
-            padding: 12px 16px;
-            margin-bottom: 8px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+        .calibration-progress {
+            height: 4px;
+            background: #444;
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
         }
 
-        .history-item .trip-date {
-            font-size: 0.8rem;
-            color: #aaa;
-        }
-
-        .history-item .trip-duration {
-            font-size: 0.75rem;
-            color: #666;
-        }
-
-        .history-item .trip-score {
-            font-size: 1.4rem;
-            font-weight: 700;
-        }
-
-        .notice {
-            text-align: center;
-            padding: 40px 20px;
-            color: #888;
-            font-size: 0.9rem;
-            line-height: 1.5;
-        }
-
-        .notice a {
-            color: #e94560;
+        .calibration-progress-bar {
+            height: 100%;
+            background: #00e676;
+            width: 0%;
+            transition: width 0.1s;
         }
 
         .flag-controls {
@@ -219,17 +185,17 @@
             transform: scale(0.93);
         }
 
-        .btn-flag-harsh {
+        .btn-flag-over {
             background: #ff9800;
             color: #000;
         }
 
-        .btn-flag-danger {
+        .btn-flag-under {
             background: #f44336;
             color: #fff;
         }
 
-        .btn-flag-soft {
+        .btn-flag-smooth {
             background: #4caf50;
             color: #fff;
         }
@@ -241,11 +207,12 @@
             text-align: center;
         }
 
-        .feedback-section {
+        /* Unified Trip Log Section */
+        .triplog-section {
             padding: 0 20px 20px;
         }
 
-        .feedback-header {
+        .triplog-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -254,12 +221,17 @@
             user-select: none;
         }
 
-        .feedback-header h2 {
+        .triplog-header h2 {
             font-size: 1rem;
             font-weight: 600;
         }
 
-        .feedback-actions {
+        .triplog-toggle {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .triplog-actions {
             display: flex;
             gap: 8px;
             padding-bottom: 8px;
@@ -275,31 +247,138 @@
             cursor: pointer;
         }
 
-        .feedback-list {
+        .triplog-list {
             display: none;
         }
 
-        .feedback-list.open {
+        .triplog-list.open {
             display: block;
         }
 
-        .feedback-item {
+        /* Trip card in the log */
+        .trip-card {
             background: #16213e;
             border-radius: 8px;
-            padding: 10px 12px;
-            margin-bottom: 6px;
-            font-size: 0.75rem;
-            border-left: 3px solid #666;
+            margin-bottom: 12px;
+            overflow: hidden;
         }
 
-        .feedback-item.type-harsh { border-left-color: #ff9800; }
-        .feedback-item.type-danger { border-left-color: #f44336; }
-        .feedback-item.type-soft { border-left-color: #4caf50; }
+        .trip-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #0f3460;
+        }
 
-        .feedback-item .fb-time { color: #888; }
-        .feedback-item .fb-type { font-weight: 700; }
-        .feedback-item .fb-data { color: #aaa; margin-top: 4px; font-family: monospace; font-size: 0.65rem; }
+        .trip-card-header .trip-date {
+            font-size: 0.8rem;
+            color: #aaa;
+        }
 
+        .trip-card-header .trip-duration {
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        .trip-card-header .trip-score {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .trip-card-body {
+            display: none;
+            padding: 12px 16px;
+            font-size: 0.75rem;
+        }
+
+        .trip-card-body.open {
+            display: block;
+        }
+
+        .trip-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .trip-stat {
+            text-align: center;
+            padding: 8px;
+            background: #0d1b2a;
+            border-radius: 4px;
+        }
+
+        .trip-stat-value {
+            font-weight: 700;
+            color: #e0e0e0;
+        }
+
+        .trip-stat-label {
+            font-size: 0.65rem;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        /* Event timeline within a trip */
+        .event-timeline {
+            border-left: 2px solid #333;
+            margin-left: 8px;
+            padding-left: 16px;
+        }
+
+        .event-item {
+            position: relative;
+            padding: 6px 0;
+            font-size: 0.7rem;
+        }
+
+        .event-item::before {
+            content: '';
+            position: absolute;
+            left: -20px;
+            top: 10px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+        }
+
+        .event-item.event-harsh::before { background: #f44336; }
+        .event-item.event-feedback-over::before { background: #ff9800; }
+        .event-item.event-feedback-under::before { background: #f44336; }
+        .event-item.event-feedback-smooth::before { background: #4caf50; }
+        .event-item.event-start::before { background: #2196f3; }
+        .event-item.event-end::before { background: #9c27b0; }
+
+        .event-time {
+            color: #666;
+            font-family: monospace;
+        }
+
+        .event-type {
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .event-detail {
+            color: #888;
+            margin-left: 8px;
+        }
+
+        .event-context {
+            margin-top: 4px;
+            padding: 6px 8px;
+            background: #0d1b2a;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.65rem;
+            color: #8bc34a;
+        }
+
+        /* Live debug section (during active trip) */
         .debug-section {
             margin: 0 20px 16px;
             background: #0d1b2a;
@@ -309,6 +388,11 @@
             font-family: monospace;
             font-size: 0.7rem;
             color: #8bc34a;
+            display: none;
+        }
+
+        .debug-section.show {
+            display: block;
         }
 
         .debug-header {
@@ -316,6 +400,26 @@
             font-weight: 700;
             color: #4caf50;
             margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .calibration-status {
+            font-size: 0.65rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #333;
+        }
+
+        .calibration-status.calibrated {
+            background: #1b4332;
+            color: #4caf50;
+        }
+
+        .calibration-status.uncalibrated {
+            background: #4a3000;
+            color: #ff9800;
         }
 
         .debug-grid {
@@ -346,6 +450,18 @@
             padding: 1px 0;
         }
 
+        .notice {
+            text-align: center;
+            padding: 40px 20px;
+            color: #888;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .notice a {
+            color: #e94560;
+        }
+
         @media (orientation: landscape) {
             .gauges-row {
                 padding: 10px;
@@ -364,7 +480,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v0.5</span></h1>
+        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v0.6</span></h1>
         <div class="score-display score-good" id="scoreDisplay">100</div>
     </div>
 
@@ -406,50 +522,51 @@
 
     <div class="controls">
         <button class="btn-trip" id="btnTrip">Start Trip</button>
+        <div class="calibration-notice" id="calibrationNotice">
+            <strong>Calibrating...</strong> Drive straight at a steady speed for a few seconds.
+            <div class="calibration-progress">
+                <div class="calibration-progress-bar" id="calibrationBar"></div>
+            </div>
+        </div>
         <div class="flag-controls" id="flagControls" style="display:none;">
-            <button class="btn-flag btn-flag-harsh" id="btnTooHarsh">Too Harsh</button>
-            <button class="btn-flag btn-flag-danger" id="btnFeltDangerous">Felt Dangerous</button>
-            <button class="btn-flag btn-flag-soft" id="btnTooSoft">Not Flagged</button>
+            <button class="btn-flag btn-flag-over" id="btnOverPenalized" title="Score is too low for how I was driving">Over-penalized</button>
+            <button class="btn-flag btn-flag-under" id="btnUnderPenalized" title="Felt dangerous but score didn't reflect it">Under-penalized</button>
+            <button class="btn-flag btn-flag-smooth" id="btnSmooth" title="Driving felt smooth and good">Felt Smooth</button>
         </div>
         <div class="flag-confirm" id="flagConfirm" style="display:none;"></div>
     </div>
 
     <div class="debug-section" id="debugSection">
-        <div class="debug-header">Debug Info</div>
+        <div class="debug-header">
+            <span>Live Data</span>
+            <span class="calibration-status uncalibrated" id="calibrationStatus">Uncalibrated</span>
+        </div>
         <div class="debug-grid">
-            <div><span class="debug-label">Filtered Long:</span> <span id="dbgLong">0</span>g</div>
-            <div><span class="debug-label">Filtered Lat:</span> <span id="dbgLat">0</span>g</div>
+            <div><span class="debug-label">Long G:</span> <span id="dbgLong">0</span>g</div>
+            <div><span class="debug-label">Lat G:</span> <span id="dbgLat">0</span>g</div>
+            <div><span class="debug-label">Raw Phone Y:</span> <span id="dbgRawY">0</span>g</div>
+            <div><span class="debug-label">Raw Phone X:</span> <span id="dbgRawX">0</span>g</div>
             <div><span class="debug-label">Jerk:</span> <span id="dbgJerk">0</span> m/s³</div>
             <div><span class="debug-label">Penalty Total:</span> <span id="dbgPenalty">0</span></div>
             <div><span class="debug-label">Penalty Rate:</span> <span id="dbgRate">0</span>/min</div>
-            <div><span class="debug-label">Brake sustain:</span> <span id="dbgBrakeSus">-</span></div>
-            <div><span class="debug-label">Accel sustain:</span> <span id="dbgAccelSus">-</span></div>
-            <div><span class="debug-label">Corner sustain:</span> <span id="dbgCornerSus">-</span></div>
+            <div><span class="debug-label">Samples:</span> <span id="dbgSamples">0</span></div>
         </div>
         <div class="debug-log-label">Event Log:</div>
         <div class="debug-log" id="debugLog"></div>
     </div>
 
-    <div class="feedback-section">
-        <div class="feedback-header" id="feedbackHeader">
-            <h2>Feedback Log</h2>
-            <span class="history-toggle" id="feedbackToggle">Show</span>
+    <div class="triplog-section">
+        <div class="triplog-header" id="triplogHeader">
+            <h2>Trip Log</h2>
+            <span class="triplog-toggle" id="triplogToggle">Show</span>
         </div>
-        <div class="feedback-list" id="feedbackList">
-            <div class="feedback-actions">
-                <button class="btn-small" id="btnExportFeedback">Copy to Clipboard</button>
-                <button class="btn-small" id="btnClearFeedback">Clear All</button>
+        <div class="triplog-list" id="triplogList">
+            <div class="triplog-actions">
+                <button class="btn-small" id="btnExportLog">Export All Data</button>
+                <button class="btn-small" id="btnClearLog">Clear All</button>
             </div>
-            <div id="feedbackItems"></div>
+            <div id="triplogItems"></div>
         </div>
-    </div>
-
-    <div class="history-section">
-        <div class="history-header" id="historyHeader">
-            <h2>Trip History</h2>
-            <span class="history-toggle" id="historyToggle">Show</span>
-        </div>
-        <div class="history-list" id="historyList"></div>
     </div>
 
     <div class="notice" id="notice" style="display:none;">
@@ -459,26 +576,40 @@
     </div>
 
     <script>
+        // ==================== CONSTANTS ====================
         const G = 9.81;
-        const HARSH_BRAKE_THRESHOLD = 0.35;  // g - industry ~0.3-0.45g, sustained duration filters taps
-        const HARSH_ACCEL_THRESHOLD = 0.4;   // g - slightly higher as accel less safety-critical
-        const HARSH_CORNER_THRESHOLD = 0.38; // g - between brake and accel
-        const DEAD_ZONE = 0.15;              // g - ignore below this (road vibration/taps)
-        const JERK_THRESHOLD = 30;           // m/s³ - phone pickup ~40-50, road bumps ~15-25
-        const LOW_PASS_ALPHA = 0.2;          // lower = smoother (more lag, less noise)
-        const MIN_EVENT_DURATION = 500;      // ms - force must be sustained this long
-        const HARSH_COOLDOWN = 2000;         // ms - between counting same event type
 
-        // Penalty points per event type
-        const PENALTY_HARSH_BRAKE = 5;
-        const PENALTY_HARSH_ACCEL = 3;
-        const PENALTY_HARSH_CORNER = 4;
+        // Detection thresholds (lowered from v0.5 for better sensitivity)
+        const HARSH_BRAKE_THRESHOLD = 0.30;   // g - was 0.35
+        const HARSH_ACCEL_THRESHOLD = 0.35;   // g - was 0.40
+        const HARSH_CORNER_THRESHOLD = 0.32;  // g - was 0.38
+        const DEAD_ZONE = 0.12;               // g - was 0.15
+        const JERK_THRESHOLD = 25;            // m/s³ - was 30
+
+        // Timing
+        const LOW_PASS_ALPHA = 0.2;
+        const MIN_EVENT_DURATION = 300;       // ms - was 500, reduced for better detection
+        const HARSH_COOLDOWN = 2000;          // ms
+        const JERK_WINDOW = 300;              // ms
+        const TIMESERIES_INTERVAL = 100;      // ms - record data at 10Hz
+
+        // Penalty points - now scaled by magnitude
+        const PENALTY_HARSH_BRAKE_BASE = 5;
+        const PENALTY_HARSH_ACCEL_BASE = 3;
+        const PENALTY_HARSH_CORNER_BASE = 4;
         const PENALTY_JERK_PER_SEC = 0.3;
 
-        // Score decay constant (higher = more forgiving)
+        // Score decay constant
         const SCORE_K = 3;
 
+        // Calibration
+        const CALIBRATION_DURATION = 3000;    // ms to calibrate
+        const CALIBRATION_SAMPLES_NEEDED = 30;
+
+        // ==================== STATE ====================
         let running = false;
+        let calibrating = false;
+        let isCalibrated = false;
         let score = 100;
         let harshEvents = 0;
         let peakLong = 0;
@@ -487,18 +618,24 @@
         let durationInterval = null;
         let totalPenalty = 0;
 
+        // Sensor data
         let prevAccel = { x: 0, y: 0, z: 0 };
         let filteredAccel = { x: 0, y: 0, z: 0 };
         let prevTime = 0;
         let currentJerk = 0;
         let currentLongG = 0;
         let currentLatG = 0;
+        let rawPhoneX = 0;
+        let rawPhoneY = 0;
 
-        // Jerk window: store accel history and compute over 300ms
-        const JERK_WINDOW = 300; // ms
-        let accelHistory = []; // [{x, y, z, t}]
+        // Calibration - rotation matrix to transform phone coords to car coords
+        let calibrationSamples = [];
+        let rotationMatrix = null; // 2x2 matrix for XY plane rotation
 
-        // Sustained event tracking - force must exceed threshold for MIN_EVENT_DURATION
+        // Jerk calculation
+        let accelHistory = [];
+
+        // Sustained event tracking
         let brakeExceedStart = 0;
         let accelExceedStart = 0;
         let cornerExceedStart = 0;
@@ -512,6 +649,14 @@
         let lastHarshCorner = 0;
         let lastJerkLog = 0;
 
+        // Time series recording
+        let timeSeries = [];
+        let lastTimeSeriesSample = 0;
+
+        // Event log for current trip (stored with trip)
+        let tripEvents = [];
+
+        // ==================== DOM ELEMENTS ====================
         const scoreDisplay = document.getElementById('scoreDisplay');
         const valueLong = document.getElementById('valueLong');
         const valueLat = document.getElementById('valueLat');
@@ -521,30 +666,178 @@
         const statEvents = document.getElementById('statEvents');
         const statDuration = document.getElementById('statDuration');
         const btnTrip = document.getElementById('btnTrip');
-        const historyHeader = document.getElementById('historyHeader');
-        const historyToggle = document.getElementById('historyToggle');
-        const historyList = document.getElementById('historyList');
         const notice = document.getElementById('notice');
+
+        const calibrationNotice = document.getElementById('calibrationNotice');
+        const calibrationBar = document.getElementById('calibrationBar');
+        const calibrationStatus = document.getElementById('calibrationStatus');
 
         const dbgLong = document.getElementById('dbgLong');
         const dbgLat = document.getElementById('dbgLat');
+        const dbgRawX = document.getElementById('dbgRawX');
+        const dbgRawY = document.getElementById('dbgRawY');
         const dbgJerk = document.getElementById('dbgJerk');
         const dbgPenalty = document.getElementById('dbgPenalty');
         const dbgRate = document.getElementById('dbgRate');
-        const dbgBrakeSus = document.getElementById('dbgBrakeSus');
-        const dbgAccelSus = document.getElementById('dbgAccelSus');
-        const dbgCornerSus = document.getElementById('dbgCornerSus');
+        const dbgSamples = document.getElementById('dbgSamples');
         const debugLog = document.getElementById('debugLog');
+        const debugSection = document.getElementById('debugSection');
 
-        function logEvent(msg) {
+        const flagControls = document.getElementById('flagControls');
+        const flagConfirm = document.getElementById('flagConfirm');
+        const btnOverPenalized = document.getElementById('btnOverPenalized');
+        const btnUnderPenalized = document.getElementById('btnUnderPenalized');
+        const btnSmooth = document.getElementById('btnSmooth');
+
+        const triplogHeader = document.getElementById('triplogHeader');
+        const triplogToggle = document.getElementById('triplogToggle');
+        const triplogList = document.getElementById('triplogList');
+        const triplogItems = document.getElementById('triplogItems');
+        const btnExportLog = document.getElementById('btnExportLog');
+        const btnClearLog = document.getElementById('btnClearLog');
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function logEvent(msg, type = 'info') {
+            const now = Date.now();
+            const elapsed = tripStart ? formatDuration(now - tripStart) : '0:00';
+
+            // Add to trip events
+            tripEvents.push({
+                time: now,
+                elapsed: elapsed,
+                type: type,
+                message: msg,
+                longG: currentLongG.toFixed(3),
+                latG: currentLatG.toFixed(3),
+                jerk: currentJerk.toFixed(1)
+            });
+
+            // Update debug log UI
             const el = document.createElement('div');
             const t = new Date();
             el.textContent = t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}) + ' ' + msg;
             debugLog.prepend(el);
-            // Keep max 20 entries
             while (debugLog.children.length > 20) debugLog.removeChild(debugLog.lastChild);
         }
 
+        function formatDuration(ms) {
+            const totalSec = Math.floor(ms / 1000);
+            const min = Math.floor(totalSec / 60);
+            const sec = totalSec % 60;
+            return min + ':' + String(sec).padStart(2, '0');
+        }
+
+        function updateDuration() {
+            if (tripStart) {
+                statDuration.textContent = formatDuration(Date.now() - tripStart);
+            }
+        }
+
+        // ==================== CALIBRATION ====================
+        function startCalibration() {
+            calibrating = true;
+            calibrationSamples = [];
+            calibrationNotice.classList.add('show');
+            calibrationBar.style.width = '0%';
+            btnTrip.textContent = 'Calibrating...';
+            btnTrip.classList.add('calibrating');
+            logEvent('Calibration started - drive straight', 'calibration');
+        }
+
+        function processCalibrationSample(ax, ay, az) {
+            calibrationSamples.push({ x: ax, y: ay, z: az });
+
+            const progress = Math.min(100, (calibrationSamples.length / CALIBRATION_SAMPLES_NEEDED) * 100);
+            calibrationBar.style.width = progress + '%';
+
+            if (calibrationSamples.length >= CALIBRATION_SAMPLES_NEEDED) {
+                finishCalibration();
+            }
+        }
+
+        function finishCalibration() {
+            calibrating = false;
+            calibrationNotice.classList.remove('show');
+
+            // Calculate average acceleration direction during calibration
+            // This should point in the direction of travel (forward)
+            let avgX = 0, avgY = 0;
+            for (const s of calibrationSamples) {
+                avgX += s.x;
+                avgY += s.y;
+            }
+            avgX /= calibrationSamples.length;
+            avgY /= calibrationSamples.length;
+
+            // The average acceleration during straight driving at constant speed should be ~0
+            // But small biases indicate phone orientation
+            // For better calibration, we look at the variance/dominant direction
+
+            // Calculate the principal axis of acceleration variance
+            let sumXX = 0, sumYY = 0, sumXY = 0;
+            for (const s of calibrationSamples) {
+                const dx = s.x - avgX;
+                const dy = s.y - avgY;
+                sumXX += dx * dx;
+                sumYY += dy * dy;
+                sumXY += dx * dy;
+            }
+
+            // If there's not enough variance, assume phone is aligned with car
+            const totalVariance = sumXX + sumYY;
+            if (totalVariance < 0.1) {
+                // Phone might be flat or not moving much - use identity
+                rotationMatrix = { cos: 1, sin: 0 };
+                logEvent('Calibration: low variance, assuming aligned', 'calibration');
+            } else {
+                // Find angle of principal axis using eigenvector of covariance matrix
+                // For 2x2: angle = 0.5 * atan2(2*sumXY, sumXX - sumYY)
+                const angle = 0.5 * Math.atan2(2 * sumXY, sumXX - sumYY);
+                rotationMatrix = { cos: Math.cos(-angle), sin: Math.sin(-angle) };
+                logEvent('Calibration: rotation ' + (angle * 180 / Math.PI).toFixed(1) + '°', 'calibration');
+            }
+
+            isCalibrated = true;
+            calibrationStatus.textContent = 'Calibrated';
+            calibrationStatus.classList.remove('uncalibrated');
+            calibrationStatus.classList.add('calibrated');
+
+            btnTrip.textContent = 'Stop Trip';
+            btnTrip.classList.remove('calibrating');
+            btnTrip.classList.add('active');
+            flagControls.style.display = 'flex';
+        }
+
+        function skipCalibration() {
+            // Use without calibration - phone axes = car axes
+            calibrating = false;
+            isCalibrated = false;
+            calibrationNotice.classList.remove('show');
+            rotationMatrix = { cos: 1, sin: 0 };
+
+            calibrationStatus.textContent = 'Uncalibrated';
+            calibrationStatus.classList.add('uncalibrated');
+            calibrationStatus.classList.remove('calibrated');
+
+            btnTrip.textContent = 'Stop Trip';
+            btnTrip.classList.remove('calibrating');
+            btnTrip.classList.add('active');
+            flagControls.style.display = 'flex';
+
+            logEvent('Calibration skipped - using phone orientation', 'calibration');
+        }
+
+        function transformToCarCoords(phoneX, phoneY) {
+            if (!rotationMatrix) {
+                return { longG: phoneY / G, latG: phoneX / G };
+            }
+            // Apply rotation: [cos -sin; sin cos] * [x; y]
+            const carX = rotationMatrix.cos * phoneX - rotationMatrix.sin * phoneY;
+            const carY = rotationMatrix.sin * phoneX + rotationMatrix.cos * phoneY;
+            return { longG: carY / G, latG: carX / G };
+        }
+
+        // ==================== GAUGE DRAWING ====================
         const canvasLong = document.getElementById('gaugeLongitudinal');
         const canvasLat = document.getElementById('gaugeLateral');
         const ctxLong = canvasLong.getContext('2d');
@@ -568,14 +861,8 @@
 
             // Value arc
             const normalized = Math.max(-1, Math.min(1, value / maxVal));
-            const startAngle = Math.PI;
-            const midAngle = Math.PI + (Math.PI / 2); // top center = 0
+            const midAngle = Math.PI + (Math.PI / 2);
             const endAngle = midAngle + (normalized * Math.PI / 2);
-
-            const gradient = ctx.createLinearGradient(0, 0, w, 0);
-            gradient.addColorStop(0, '#4fc3f7');
-            gradient.addColorStop(0.5, '#00e676');
-            gradient.addColorStop(1, '#ff5252');
 
             ctx.beginPath();
             if (normalized >= 0) {
@@ -632,19 +919,7 @@
                 (score >= 70 ? 'score-good' : score >= 40 ? 'score-ok' : 'score-bad');
         }
 
-        function formatDuration(ms) {
-            const totalSec = Math.floor(ms / 1000);
-            const min = Math.floor(totalSec / 60);
-            const sec = totalSec % 60;
-            return min + ':' + String(sec).padStart(2, '0');
-        }
-
-        function updateDuration() {
-            if (tripStart) {
-                statDuration.textContent = formatDuration(Date.now() - tripStart);
-            }
-        }
-
+        // ==================== MOTION HANDLING ====================
         function handleMotion(event) {
             if (!running) return;
 
@@ -666,19 +941,28 @@
                 return;
             }
 
+            // During calibration, collect samples but don't process
+            if (calibrating) {
+                processCalibrationSample(ax, ay, az);
+                return;
+            }
+
             // Low-pass filter
             filteredAccel.x = LOW_PASS_ALPHA * ax + (1 - LOW_PASS_ALPHA) * filteredAccel.x;
             filteredAccel.y = LOW_PASS_ALPHA * ay + (1 - LOW_PASS_ALPHA) * filteredAccel.y;
             filteredAccel.z = LOW_PASS_ALPHA * az + (1 - LOW_PASS_ALPHA) * filteredAccel.z;
 
-            // In typical phone-in-car orientation (portrait, screen facing user):
-            // y-axis = longitudinal (forward/back), x-axis = lateral (left/right)
-            currentLongG = filteredAccel.y / G;
-            currentLatG = filteredAccel.x / G;
+            // Store raw phone values for debug
+            rawPhoneX = filteredAccel.x / G;
+            rawPhoneY = filteredAccel.y / G;
 
-            // Jerk calculation over 300ms window (not sample-to-sample)
+            // Transform to car coordinates using calibration
+            const carCoords = transformToCarCoords(filteredAccel.x, filteredAccel.y);
+            currentLongG = carCoords.longG;
+            currentLatG = carCoords.latG;
+
+            // Jerk calculation over window
             accelHistory.push({ x: filteredAccel.x, y: filteredAccel.y, z: filteredAccel.z, t: now });
-            // Remove entries older than window
             while (accelHistory.length > 1 && now - accelHistory[0].t > JERK_WINDOW) {
                 accelHistory.shift();
             }
@@ -686,7 +970,7 @@
                 const oldest = accelHistory[0];
                 const newest = accelHistory[accelHistory.length - 1];
                 const windowDt = (newest.t - oldest.t) / 1000;
-                if (windowDt > 0.05) { // need at least 50ms of data
+                if (windowDt > 0.05) {
                     const dx = (newest.x - oldest.x) / windowDt;
                     const dy = (newest.y - oldest.y) / windowDt;
                     const dz = (newest.z - oldest.z) / windowDt;
@@ -696,28 +980,49 @@
 
             prevAccel = { ...filteredAccel };
 
-            // Dead zone: ignore low-magnitude readings (taps, vibration, road noise)
+            // Dead zone
             const absLong = Math.abs(currentLongG);
             const absLat = Math.abs(currentLatG);
             const effectiveLong = absLong > DEAD_ZONE ? currentLongG : 0;
             const effectiveLat = absLat > DEAD_ZONE ? currentLatG : 0;
 
-            // Peak tracking (only above dead zone)
+            // Peak tracking
             if (absLong > DEAD_ZONE && absLong > peakLong) peakLong = absLong;
             if (absLat > DEAD_ZONE && absLat > peakLat) peakLat = absLat;
 
-            // Sustained harsh event detection
+            // Record time series at 10Hz
             const nowMs = Date.now();
+            if (nowMs - lastTimeSeriesSample >= TIMESERIES_INTERVAL) {
+                timeSeries.push({
+                    t: nowMs - tripStart,
+                    longG: currentLongG.toFixed(3),
+                    latG: currentLatG.toFixed(3),
+                    jerk: currentJerk.toFixed(1),
+                    rawX: rawPhoneX.toFixed(3),
+                    rawY: rawPhoneY.toFixed(3)
+                });
+                lastTimeSeriesSample = nowMs;
+            }
 
-            // Harsh braking: must sustain > threshold for MIN_EVENT_DURATION
+            // ==================== HARSH EVENT DETECTION ====================
+            // Magnitude-based penalty scaling: higher g = more penalty
+            function scaledPenalty(basePenalty, magnitude, threshold) {
+                const ratio = magnitude / threshold;
+                // Scale: 1x at threshold, up to 3x at 2x threshold
+                const multiplier = 1 + Math.min(2, (ratio - 1));
+                return basePenalty * multiplier;
+            }
+
+            // Harsh braking
             if (effectiveLong < -HARSH_BRAKE_THRESHOLD) {
                 if (!brakeExceedStart) brakeExceedStart = nowMs;
                 if (!brakeEventFired && nowMs - brakeExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshBrake > HARSH_COOLDOWN) {
                     harshEvents++;
-                    totalPenalty += PENALTY_HARSH_BRAKE;
+                    const penalty = scaledPenalty(PENALTY_HARSH_BRAKE_BASE, absLong, HARSH_BRAKE_THRESHOLD);
+                    totalPenalty += penalty;
                     lastHarshBrake = nowMs;
                     brakeEventFired = true;
-                    logEvent('HARSH BRAKE: ' + effectiveLong.toFixed(3) + 'g (sustained ' + (nowMs - brakeExceedStart) + 'ms)');
+                    logEvent('HARSH BRAKE: ' + effectiveLong.toFixed(3) + 'g (penalty: ' + penalty.toFixed(1) + ')', 'harsh');
                 }
             } else {
                 brakeExceedStart = 0;
@@ -729,10 +1034,11 @@
                 if (!accelExceedStart) accelExceedStart = nowMs;
                 if (!accelEventFired && nowMs - accelExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshAccel > HARSH_COOLDOWN) {
                     harshEvents++;
-                    totalPenalty += PENALTY_HARSH_ACCEL;
+                    const penalty = scaledPenalty(PENALTY_HARSH_ACCEL_BASE, absLong, HARSH_ACCEL_THRESHOLD);
+                    totalPenalty += penalty;
                     lastHarshAccel = nowMs;
                     accelEventFired = true;
-                    logEvent('HARSH ACCEL: ' + effectiveLong.toFixed(3) + 'g (sustained ' + (nowMs - accelExceedStart) + 'ms)');
+                    logEvent('HARSH ACCEL: ' + effectiveLong.toFixed(3) + 'g (penalty: ' + penalty.toFixed(1) + ')', 'harsh');
                 }
             } else {
                 accelExceedStart = 0;
@@ -744,28 +1050,27 @@
                 if (!cornerExceedStart) cornerExceedStart = nowMs;
                 if (!cornerEventFired && nowMs - cornerExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshCorner > HARSH_COOLDOWN) {
                     harshEvents++;
-                    totalPenalty += PENALTY_HARSH_CORNER;
+                    const penalty = scaledPenalty(PENALTY_HARSH_CORNER_BASE, absLat, HARSH_CORNER_THRESHOLD);
+                    totalPenalty += penalty;
                     lastHarshCorner = nowMs;
                     cornerEventFired = true;
-                    logEvent('HARSH CORNER: ' + effectiveLat.toFixed(3) + 'g (sustained ' + (nowMs - cornerExceedStart) + 'ms)');
+                    logEvent('HARSH CORNER: ' + effectiveLat.toFixed(3) + 'g (penalty: ' + penalty.toFixed(1) + ')', 'harsh');
                 }
             } else {
                 cornerExceedStart = 0;
                 cornerEventFired = false;
             }
 
-            // Jerk penalty (continuous, small)
+            // Jerk penalty
             if (currentJerk > JERK_THRESHOLD && dt > 0) {
                 totalPenalty += PENALTY_JERK_PER_SEC * dt;
                 if (nowMs - lastJerkLog > 1000) {
-                    logEvent('JERK: ' + currentJerk.toFixed(1) + ' m/s³');
+                    logEvent('JERK: ' + currentJerk.toFixed(1) + ' m/s³', 'jerk');
                     lastJerkLog = nowMs;
                 }
             }
 
-            // Time-normalized score: score = 100 * e^(-penaltyRate / k)
-            // penaltyRate = totalPenalty / tripMinutes
-            // Longer smooth driving dilutes penalties naturally
+            // Score calculation
             const tripMinutes = Math.max(0.1, (nowMs - tripStart) / 60000);
             const penaltyRate = totalPenalty / tripMinutes;
             score = 100 * Math.exp(-penaltyRate / SCORE_K);
@@ -781,17 +1086,18 @@
             // Debug display
             dbgLong.textContent = effectiveLong.toFixed(3);
             dbgLat.textContent = effectiveLat.toFixed(3);
+            dbgRawX.textContent = rawPhoneX.toFixed(3);
+            dbgRawY.textContent = rawPhoneY.toFixed(3);
             dbgJerk.textContent = currentJerk.toFixed(1);
             dbgPenalty.textContent = totalPenalty.toFixed(2);
             dbgRate.textContent = penaltyRate.toFixed(3);
-            dbgBrakeSus.textContent = brakeExceedStart ? (nowMs - brakeExceedStart) + 'ms' : '-';
-            dbgAccelSus.textContent = accelExceedStart ? (nowMs - accelExceedStart) + 'ms' : '-';
-            dbgCornerSus.textContent = cornerExceedStart ? (nowMs - cornerExceedStart) + 'ms' : '-';
+            dbgSamples.textContent = timeSeries.length;
 
             updateScoreDisplay();
             updateGauges();
         }
 
+        // ==================== PERMISSIONS ====================
         async function requestPermission() {
             if (typeof DeviceMotionEvent !== 'undefined' &&
                 typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -813,6 +1119,7 @@
             return true;
         }
 
+        // ==================== TRIP CONTROL ====================
         function startTrip() {
             score = 100;
             harshEvents = 0;
@@ -836,15 +1143,15 @@
             cornerEventFired = false;
             lastJerkLog = 0;
             accelHistory = [];
+            timeSeries = [];
+            tripEvents = [];
+            lastTimeSeriesSample = 0;
             debugLog.innerHTML = '';
 
             tripStart = Date.now();
             running = true;
 
-            btnTrip.textContent = 'Stop Trip';
-            btnTrip.classList.add('active');
-            flagControls.style.display = 'flex';
-
+            debugSection.classList.add('show');
             updateScoreDisplay();
             statJerk.textContent = '0.0';
             statPeakLong.textContent = '0.00';
@@ -855,34 +1162,56 @@
             durationInterval = setInterval(updateDuration, 1000);
 
             window.addEventListener('devicemotion', handleMotion);
+
+            // Start calibration
+            startCalibration();
+
+            // Auto-skip calibration after timeout if not enough samples
+            setTimeout(() => {
+                if (calibrating) {
+                    skipCalibration();
+                }
+            }, CALIBRATION_DURATION + 1000);
+
+            logEvent('Trip started', 'start');
         }
 
         function stopTrip() {
             running = false;
+            calibrating = false;
             window.removeEventListener('devicemotion', handleMotion);
             clearInterval(durationInterval);
 
             btnTrip.textContent = 'Start Trip';
-            btnTrip.classList.remove('active');
+            btnTrip.classList.remove('active', 'calibrating');
             flagControls.style.display = 'none';
+            calibrationNotice.classList.remove('show');
+            debugSection.classList.remove('show');
 
             const duration = Date.now() - tripStart;
+            logEvent('Trip ended - Score: ' + Math.round(score), 'end');
 
-            // Save to history
-            const trips = JSON.parse(localStorage.getItem('driverTrips') || '[]');
+            // Save to unified trip log
+            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
             trips.unshift({
+                id: Date.now(),
                 date: new Date().toISOString(),
                 duration: duration,
                 score: Math.round(score),
                 harshEvents: harshEvents,
                 peakLong: peakLong.toFixed(2),
-                peakLat: peakLat.toFixed(2)
+                peakLat: peakLat.toFixed(2),
+                totalPenalty: totalPenalty.toFixed(2),
+                calibrated: isCalibrated,
+                events: tripEvents,
+                timeSeries: timeSeries // Full time series data
             });
-            // Keep last 50 trips
-            if (trips.length > 50) trips.length = 50;
-            localStorage.setItem('driverTrips', JSON.stringify(trips));
 
-            renderHistory();
+            // Keep last 20 trips (with time series, storage is larger)
+            if (trips.length > 20) trips.length = 20;
+            localStorage.setItem('driverTripLog', JSON.stringify(trips));
+
+            renderTripLog();
             tripStart = null;
         }
 
@@ -900,52 +1229,22 @@
             }
         });
 
-        // History
-        function renderHistory() {
-            const trips = JSON.parse(localStorage.getItem('driverTrips') || '[]');
-            if (trips.length === 0) {
-                historyList.innerHTML = '<p style="color:#666; font-size:0.8rem; padding:8px 0;">No trips yet.</p>';
-                return;
-            }
+        // ==================== FEEDBACK SYSTEM ====================
+        function flagFeedback(type) {
+            const nowMs = Date.now();
+            const elapsed = tripStart ? formatDuration(nowMs - tripStart) : '?';
 
-            historyList.innerHTML = trips.map(trip => {
-                const d = new Date(trip.date);
-                const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const durStr = formatDuration(trip.duration);
-                const scoreClass = trip.score >= 70 ? 'score-good' : trip.score >= 40 ? 'score-ok' : 'score-bad';
-                return `<div class="history-item">
-                    <div>
-                        <div class="trip-date">${dateStr}</div>
-                        <div class="trip-duration">${durStr} &middot; ${trip.harshEvents} events</div>
-                    </div>
-                    <div class="trip-score ${scoreClass}">${trip.score}</div>
-                </div>`;
-            }).join('');
-        }
+            // Get recent time series data (last 5 seconds)
+            const recentWindow = 5000;
+            const recentTimeSeries = timeSeries.filter(s => s.t > (nowMs - tripStart - recentWindow));
 
-        historyHeader.addEventListener('click', () => {
-            const open = historyList.classList.toggle('open');
-            historyToggle.textContent = open ? 'Hide' : 'Show';
-        });
+            // Get recent events (last 10 seconds)
+            const recentEvents = tripEvents.filter(e => e.time > nowMs - 10000);
 
-        // Feedback system
-        const flagControls = document.getElementById('flagControls');
-        const flagConfirm = document.getElementById('flagConfirm');
-        const btnTooHarsh = document.getElementById('btnTooHarsh');
-        const btnFeltDangerous = document.getElementById('btnFeltDangerous');
-        const btnTooSoft = document.getElementById('btnTooSoft');
-        const feedbackHeader = document.getElementById('feedbackHeader');
-        const feedbackToggle = document.getElementById('feedbackToggle');
-        const feedbackList = document.getElementById('feedbackList');
-        const feedbackItems = document.getElementById('feedbackItems');
-        const btnExportFeedback = document.getElementById('btnExportFeedback');
-        const btnClearFeedback = document.getElementById('btnClearFeedback');
-
-        function flagEvent(type) {
             const entry = {
+                time: nowMs,
+                elapsed: elapsed,
                 type: type,
-                time: new Date().toISOString(),
-                tripElapsed: tripStart ? formatDuration(Date.now() - tripStart) : '?',
                 longG: currentLongG.toFixed(3),
                 latG: currentLatG.toFixed(3),
                 jerk: currentJerk.toFixed(1),
@@ -953,67 +1252,152 @@
                 totalPenalty: totalPenalty.toFixed(2),
                 harshEvents: harshEvents,
                 peakLong: peakLong.toFixed(3),
-                peakLat: peakLat.toFixed(3)
+                peakLat: peakLat.toFixed(3),
+                // Context: what was happening when user flagged
+                recentTimeSeries: recentTimeSeries,
+                recentEvents: recentEvents
             };
+
+            // Add to current trip events
+            const typeLabel = type === 'over-penalized' ? 'Over-penalized' :
+                             type === 'under-penalized' ? 'Under-penalized' : 'Felt Smooth';
+            tripEvents.push({
+                time: nowMs,
+                elapsed: elapsed,
+                type: 'feedback-' + type.split('-')[0],
+                message: 'User feedback: ' + typeLabel,
+                longG: currentLongG.toFixed(3),
+                latG: currentLatG.toFixed(3),
+                jerk: currentJerk.toFixed(1)
+            });
+
+            // Also save to separate feedback store for ML training
             const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
             feedback.push(entry);
             localStorage.setItem('driverFeedback', JSON.stringify(feedback));
 
-            flagConfirm.textContent = 'Flagged: ' + type + ' at ' + entry.tripElapsed;
+            flagConfirm.textContent = 'Flagged: ' + typeLabel + ' at ' + elapsed;
             flagConfirm.style.display = 'block';
             setTimeout(() => { flagConfirm.style.display = 'none'; }, 2000);
 
-            renderFeedback();
+            logEvent('Feedback: ' + typeLabel, 'feedback-' + type.split('-')[0]);
         }
 
-        btnTooHarsh.addEventListener('click', () => flagEvent('too-harsh'));
-        btnFeltDangerous.addEventListener('click', () => flagEvent('felt-dangerous'));
-        btnTooSoft.addEventListener('click', () => flagEvent('not-flagged'));
+        btnOverPenalized.addEventListener('click', () => flagFeedback('over-penalized'));
+        btnUnderPenalized.addEventListener('click', () => flagFeedback('under-penalized'));
+        btnSmooth.addEventListener('click', () => flagFeedback('smooth'));
 
-        function renderFeedback() {
-            const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
-            if (feedback.length === 0) {
-                feedbackItems.innerHTML = '<p style="color:#666; font-size:0.75rem;">No feedback yet. Use the flag buttons during a trip.</p>';
+        // ==================== TRIP LOG RENDERING ====================
+        function renderTripLog() {
+            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
+            if (trips.length === 0) {
+                triplogItems.innerHTML = '<p style="color:#666; font-size:0.8rem; padding:8px 0;">No trips yet. Start a trip to begin recording.</p>';
                 return;
             }
-            feedbackItems.innerHTML = feedback.slice().reverse().map(fb => {
-                const d = new Date(fb.time);
-                const timeStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-                const typeLabel = fb.type === 'too-harsh' ? 'Scored Too Harsh' : fb.type === 'felt-dangerous' ? 'Felt Dangerous' : 'No Issue (smooth)';
-                return `<div class="feedback-item type-${fb.type === 'too-harsh' ? 'harsh' : fb.type === 'felt-dangerous' ? 'danger' : 'soft'}">
-                    <span class="fb-time">${timeStr}</span> &middot; <span class="fb-type">${typeLabel}</span><br>
-                    <div class="fb-data">trip ${fb.tripElapsed} | longG:${fb.longG} latG:${fb.latG} jerk:${fb.jerk} | score:${fb.score} penalty:${fb.totalPenalty} events:${fb.harshEvents} | peakL:${fb.peakLong} peakLat:${fb.peakLat}</div>
+
+            triplogItems.innerHTML = trips.map((trip, idx) => {
+                const d = new Date(trip.date);
+                const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const durStr = formatDuration(trip.duration);
+                const scoreClass = trip.score >= 70 ? 'score-good' : trip.score >= 40 ? 'score-ok' : 'score-bad';
+                const calibratedBadge = trip.calibrated ?
+                    '<span style="font-size:0.6rem;color:#4caf50;">calibrated</span>' :
+                    '<span style="font-size:0.6rem;color:#ff9800;">uncalibrated</span>';
+
+                // Render events timeline
+                let eventsHtml = '';
+                if (trip.events && trip.events.length > 0) {
+                    eventsHtml = '<div class="event-timeline">' + trip.events.map(ev => {
+                        const eventClass = ev.type === 'harsh' ? 'event-harsh' :
+                                          ev.type === 'feedback-over' ? 'event-feedback-over' :
+                                          ev.type === 'feedback-under' ? 'event-feedback-under' :
+                                          ev.type === 'feedback-smooth' ? 'event-feedback-smooth' :
+                                          ev.type === 'start' ? 'event-start' :
+                                          ev.type === 'end' ? 'event-end' : '';
+                        return `<div class="event-item ${eventClass}">
+                            <span class="event-time">${ev.elapsed}</span>
+                            <span class="event-type">${ev.message}</span>
+                            <span class="event-detail">longG:${ev.longG} latG:${ev.latG}</span>
+                        </div>`;
+                    }).join('') + '</div>';
+                }
+
+                return `<div class="trip-card" data-trip-id="${trip.id}">
+                    <div class="trip-card-header" onclick="toggleTripCard(${trip.id})">
+                        <div>
+                            <div class="trip-date">${dateStr} ${calibratedBadge}</div>
+                            <div class="trip-duration">${durStr} &middot; ${trip.harshEvents} events</div>
+                        </div>
+                        <div class="trip-score ${scoreClass}">${trip.score}</div>
+                    </div>
+                    <div class="trip-card-body" id="trip-body-${trip.id}">
+                        <div class="trip-stats">
+                            <div class="trip-stat">
+                                <div class="trip-stat-value">${trip.peakLong}g</div>
+                                <div class="trip-stat-label">Peak Long</div>
+                            </div>
+                            <div class="trip-stat">
+                                <div class="trip-stat-value">${trip.peakLat}g</div>
+                                <div class="trip-stat-label">Peak Lat</div>
+                            </div>
+                            <div class="trip-stat">
+                                <div class="trip-stat-value">${trip.totalPenalty}</div>
+                                <div class="trip-stat-label">Penalty</div>
+                            </div>
+                        </div>
+                        <div style="font-size:0.7rem;color:#666;margin-bottom:8px;">${trip.timeSeries ? trip.timeSeries.length : 0} samples recorded</div>
+                        ${eventsHtml}
+                    </div>
                 </div>`;
             }).join('');
         }
 
-        feedbackHeader.addEventListener('click', () => {
-            const open = feedbackList.classList.toggle('open');
-            feedbackToggle.textContent = open ? 'Hide' : 'Show';
+        window.toggleTripCard = function(tripId) {
+            const body = document.getElementById('trip-body-' + tripId);
+            if (body) {
+                body.classList.toggle('open');
+            }
+        };
+
+        triplogHeader.addEventListener('click', () => {
+            const open = triplogList.classList.toggle('open');
+            triplogToggle.textContent = open ? 'Hide' : 'Show';
         });
 
-        btnExportFeedback.addEventListener('click', () => {
+        btnExportLog.addEventListener('click', () => {
+            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
             const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
-            const text = JSON.stringify(feedback, null, 2);
+            const exportData = {
+                exportDate: new Date().toISOString(),
+                trips: trips,
+                feedback: feedback
+            };
+            const text = JSON.stringify(exportData, null, 2);
             navigator.clipboard.writeText(text).then(() => {
-                btnExportFeedback.textContent = 'Copied!';
-                setTimeout(() => { btnExportFeedback.textContent = 'Copy to Clipboard'; }, 1500);
+                btnExportLog.textContent = 'Copied!';
+                setTimeout(() => { btnExportLog.textContent = 'Export All Data'; }, 1500);
             }).catch(() => {
-                // Fallback: show in prompt
-                prompt('Copy this JSON:', text);
+                // Fallback: download as file
+                const blob = new Blob([text], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'driver-score-export.json';
+                a.click();
+                URL.revokeObjectURL(url);
             });
         });
 
-        btnClearFeedback.addEventListener('click', () => {
-            if (confirm('Clear all feedback data?')) {
+        btnClearLog.addEventListener('click', () => {
+            if (confirm('Clear all trip data and feedback? This cannot be undone.')) {
+                localStorage.removeItem('driverTripLog');
                 localStorage.removeItem('driverFeedback');
-                renderFeedback();
+                renderTripLog();
             }
         });
 
-        // Init
-        renderHistory();
-        renderFeedback();
+        // ==================== INIT ====================
+        renderTripLog();
         updateGauges();
         updateScoreDisplay();
         checkSensorSupport();
