@@ -480,7 +480,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v0.6</span></h1>
+        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v0.7</span></h1>
         <div class="score-display score-good" id="scoreDisplay">100</div>
     </div>
 
@@ -523,7 +523,7 @@
     <div class="controls">
         <button class="btn-trip" id="btnTrip">Start Trip</button>
         <div class="calibration-notice" id="calibrationNotice">
-            <strong>Calibrating...</strong> Drive straight at a steady speed for a few seconds.
+            <strong>Calibrating...</strong> Drive straight at a steady speed for 5 seconds.
             <div class="calibration-progress">
                 <div class="calibration-progress-bar" id="calibrationBar"></div>
             </div>
@@ -579,32 +579,36 @@
         // ==================== CONSTANTS ====================
         const G = 9.81;
 
-        // Detection thresholds (lowered from v0.5 for better sensitivity)
-        const HARSH_BRAKE_THRESHOLD = 0.30;   // g - was 0.35
-        const HARSH_ACCEL_THRESHOLD = 0.35;   // g - was 0.40
-        const HARSH_CORNER_THRESHOLD = 0.32;  // g - was 0.38
-        const DEAD_ZONE = 0.12;               // g - was 0.15
-        const JERK_THRESHOLD = 25;            // m/s³ - was 30
+        // Detection thresholds
+        const HARSH_BRAKE_THRESHOLD = 0.30;   // g - triggers event detection
+        const HARSH_ACCEL_THRESHOLD = 0.35;   // g
+        const HARSH_CORNER_THRESHOLD = 0.32;  // g
+        const DEAD_ZONE = 0.10;               // g - lowered from 0.12 for better sensitivity
+        const JERK_THRESHOLD = 25;            // m/s³
 
         // Timing
-        const LOW_PASS_ALPHA = 0.2;
-        const MIN_EVENT_DURATION = 300;       // ms - was 500, reduced for better detection
+        const LOW_PASS_ALPHA = 0.25;          // increased from 0.2 - less smoothing = faster response to peaks
+        const MIN_EVENT_DURATION = 150;       // ms - reduced from 300 for better detection
         const HARSH_COOLDOWN = 2000;          // ms
         const JERK_WINDOW = 300;              // ms
         const TIMESERIES_INTERVAL = 100;      // ms - record data at 10Hz
 
-        // Penalty points - now scaled by magnitude
+        // Penalty points - event-based (scaled by magnitude)
         const PENALTY_HARSH_BRAKE_BASE = 5;
         const PENALTY_HARSH_ACCEL_BASE = 3;
         const PENALTY_HARSH_CORNER_BASE = 4;
         const PENALTY_JERK_PER_SEC = 0.3;
 
+        // Continuous penalty - applied every frame while above threshold (in addition to events)
+        // This ensures high g-forces are penalized even if they fluctuate and don't trigger sustained events
+        const CONTINUOUS_G_PENALTY_PER_SEC = 2.0;  // penalty per second while above threshold
+
         // Score decay constant
         const SCORE_K = 3;
 
-        // Calibration
-        const CALIBRATION_DURATION = 3000;    // ms to calibrate
-        const CALIBRATION_SAMPLES_NEEDED = 30;
+        // Calibration - increased for more reliable detection
+        const CALIBRATION_DURATION = 5000;    // ms to calibrate (was 3000)
+        const CALIBRATION_SAMPLES_NEEDED = 50; // samples needed (was 30)
 
         // ==================== STATE ====================
         let running = false;
@@ -1061,6 +1065,27 @@
                 cornerEventFired = false;
             }
 
+            // Continuous g-force penalty - penalize every moment spent above threshold
+            // This catches high g-forces that fluctuate and don't meet sustained duration
+            if (dt > 0) {
+                let continuousPenalty = 0;
+
+                // Longitudinal (braking/accel)
+                if (absLong > HARSH_BRAKE_THRESHOLD) {
+                    // Scale by how far above threshold
+                    const excess = (absLong - HARSH_BRAKE_THRESHOLD) / HARSH_BRAKE_THRESHOLD;
+                    continuousPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
+                }
+
+                // Lateral (cornering)
+                if (absLat > HARSH_CORNER_THRESHOLD) {
+                    const excess = (absLat - HARSH_CORNER_THRESHOLD) / HARSH_CORNER_THRESHOLD;
+                    continuousPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
+                }
+
+                totalPenalty += continuousPenalty;
+            }
+
             // Jerk penalty
             if (currentJerk > JERK_THRESHOLD && dt > 0) {
                 totalPenalty += PENALTY_JERK_PER_SEC * dt;
@@ -1345,7 +1370,10 @@
                                 <div class="trip-stat-label">Penalty</div>
                             </div>
                         </div>
-                        <div style="font-size:0.7rem;color:#666;margin-bottom:8px;">${trip.timeSeries ? trip.timeSeries.length : 0} samples recorded</div>
+                        <div style="font-size:0.7rem;color:#666;margin-bottom:8px;">
+                            ${trip.timeSeries ? trip.timeSeries.length : 0} samples recorded
+                            <button class="btn-small" style="margin-left:8px" onclick="copyTripSummary(${trip.id}); event.stopPropagation();">Copy Summary</button>
+                        </div>
                         ${eventsHtml}
                     </div>
                 </div>`;
@@ -1357,6 +1385,38 @@
             if (body) {
                 body.classList.toggle('open');
             }
+        };
+
+        window.copyTripSummary = function(tripId) {
+            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
+            const trip = trips.find(t => t.id === tripId);
+            if (!trip) return;
+
+            const d = new Date(trip.date);
+            const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            // Build a clean summary
+            let summary = `Driver Score Trip - ${dateStr}\n`;
+            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+            summary += `Score: ${trip.score} | Duration: ${formatDuration(trip.duration)} | ${trip.calibrated ? 'Calibrated' : 'Uncalibrated'}\n`;
+            summary += `Peak Long: ${trip.peakLong}g | Peak Lat: ${trip.peakLat}g\n`;
+            summary += `Harsh Events: ${trip.harshEvents} | Total Penalty: ${trip.totalPenalty}\n`;
+            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+            summary += `Event Timeline:\n`;
+
+            if (trip.events && trip.events.length > 0) {
+                for (const ev of trip.events) {
+                    summary += `${ev.elapsed} ${ev.message} [longG:${ev.longG} latG:${ev.latG}]\n`;
+                }
+            } else {
+                summary += '(no events)\n';
+            }
+
+            navigator.clipboard.writeText(summary).then(() => {
+                alert('Trip summary copied to clipboard!');
+            }).catch(() => {
+                prompt('Copy this summary:', summary);
+            });
         };
 
         triplogHeader.addEventListener('click', () => {
