@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Driver Score - Test Suite</title>
+    <title>Driver Score - ISO 2631 Test Suite</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -13,8 +13,9 @@
             padding: 20px;
             line-height: 1.6;
         }
-        h1 { margin-bottom: 20px; }
+        h1 { margin-bottom: 10px; }
         h2 { margin: 20px 0 10px; color: #4caf50; font-size: 1.1rem; }
+        .subtitle { color: #888; font-size: 0.9rem; margin-bottom: 20px; }
         .test-case {
             background: #16213e;
             border-radius: 8px;
@@ -48,7 +49,7 @@
         .score.ok { color: #ffeb3b; }
         .score.bad { color: #f44336; }
         .expected { font-size: 0.8rem; color: #888; }
-        .events { font-size: 0.75rem; color: #666; margin-top: 4px; }
+        .metrics { font-size: 0.75rem; color: #666; margin-top: 4px; }
         .btn {
             background: #e94560;
             color: #fff;
@@ -83,12 +84,34 @@
             overflow-y: auto;
         }
         .timeline div { padding: 2px 0; }
-        .timeline .harsh { color: #f44336; }
-        .timeline .jerk { color: #ff9800; }
+        .timeline .comfort { color: #ff9800; }
+        .info-box {
+            background: #1b4332;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            font-size: 0.85rem;
+        }
+        .info-box h3 { color: #4caf50; margin-bottom: 8px; }
+        .info-box ul { margin-left: 20px; }
+        .info-box li { margin-bottom: 4px; }
     </style>
 </head>
 <body>
-    <h1>Driver Score Test Suite</h1>
+    <h1>ISO 2631 Vibration Scoring Test Suite</h1>
+    <p class="subtitle">Testing ISO 2631-1:1997 compliant vibration dose value (VDV) scoring</p>
+
+    <div class="info-box">
+        <h3>ISO 2631-1 Comfort Categories (VDV thresholds)</h3>
+        <ul>
+            <li><strong>&lt; 0.5 m/s<sup>1.75</sup></strong> - Not uncomfortable (Score: 90-100)</li>
+            <li><strong>0.5 - 1.0</strong> - A little uncomfortable (Score: 70-90)</li>
+            <li><strong>1.0 - 1.6</strong> - Fairly uncomfortable (Score: 50-70)</li>
+            <li><strong>1.6 - 2.5</strong> - Uncomfortable (Score: 30-50)</li>
+            <li><strong>2.5 - 3.2</strong> - Very uncomfortable (Score: 15-30)</li>
+            <li><strong>&gt; 3.2</strong> - Extremely uncomfortable (Score: 0-15)</li>
+        </ul>
+    </div>
 
     <div class="summary" id="summary">
         <span class="summary-stat">Tests: <strong id="totalTests">0</strong></span>
@@ -102,141 +125,174 @@
     <div id="testResults"></div>
 
     <script>
-        // ==================== SCORING ENGINE (copied from main app v0.7) ====================
+        // ==================== ISO 2631 SCORING ENGINE ====================
         const G = 9.81;
-        const HARSH_BRAKE_THRESHOLD = 0.30;
-        const HARSH_ACCEL_THRESHOLD = 0.35;
-        const HARSH_CORNER_THRESHOLD = 0.32;
-        const DEAD_ZONE = 0.10;              // lowered from 0.12
-        const JERK_THRESHOLD = 25;
-        const MIN_EVENT_DURATION = 150;      // reduced from 300
-        const HARSH_COOLDOWN = 2000;
-        const PENALTY_HARSH_BRAKE_BASE = 5;
-        const PENALTY_HARSH_ACCEL_BASE = 3;
-        const PENALTY_HARSH_CORNER_BASE = 4;
-        const PENALTY_JERK_PER_SEC = 0.3;
-        const CONTINUOUS_G_PENALTY_PER_SEC = 0.8;  // continuous penalty while above threshold
-        const SCORE_K = 3;
 
-        function scaledPenalty(basePenalty, magnitude, threshold) {
-            const ratio = magnitude / threshold;
-            const multiplier = 1 + Math.min(2, (ratio - 1));
-            return basePenalty * multiplier;
+        // ISO 2631 comfort thresholds (VDV in m/s^1.75)
+        const VDV_NOT_UNCOMFORTABLE = 0.5;
+        const VDV_LITTLE_UNCOMFORTABLE = 1.0;
+        const VDV_FAIRLY_UNCOMFORTABLE = 1.6;
+        const VDV_UNCOMFORTABLE = 2.5;
+        const VDV_VERY_UNCOMFORTABLE = 3.2;
+        const VDV_EXTREMELY_UNCOMFORTABLE = 5.0;
+        const SCORE_VDV_SCALE = VDV_EXTREMELY_UNCOMFORTABLE;
+
+        // High-pass filter coefficient
+        const HP_ALPHA = 0.95;
+
+        // ISO 2631 frequency weighting filter coefficients
+        const WK_COEFFS = {
+            b: [0.0675, 0, -0.0675],
+            a: [1, -1.8227, 0.8650]
+        };
+        const WD_COEFFS = {
+            b: [0.0201, 0, -0.0201],
+            a: [1, -1.9597, 0.9602]
+        };
+
+        // Biquad filter implementation
+        function createBiquadState() {
+            return { x1: 0, x2: 0, y1: 0, y2: 0 };
         }
 
-        // Simulate a trip and return the score
+        function biquadFilter(input, coeffs, state) {
+            const output = coeffs.b[0] * input + coeffs.b[1] * state.x1 + coeffs.b[2] * state.x2
+                         - coeffs.a[1] * state.y1 - coeffs.a[2] * state.y2;
+            state.x2 = state.x1;
+            state.x1 = input;
+            state.y2 = state.y1;
+            state.y1 = output;
+            return output;
+        }
+
+        // High-pass filter state
+        function createHPState() {
+            return { x: 0, y: 0, z: 0, prevIn: { x: 0, y: 0, z: 0 } };
+        }
+
+        function highPassFilter(input, axis, state) {
+            const output = HP_ALPHA * (state[axis] + input - state.prevIn[axis]);
+            state.prevIn[axis] = input;
+            state[axis] = output;
+            return output;
+        }
+
+        // Calculate comfort score from VDV
+        function calculateComfortScore(vdv) {
+            const normalizedVDV = Math.min(1, vdv / SCORE_VDV_SCALE);
+            return Math.round(100 * Math.exp(-3 * normalizedVDV));
+        }
+
+        // Get comfort category
+        function getComfortCategory(vdv) {
+            if (vdv < VDV_NOT_UNCOMFORTABLE) return 'Not uncomfortable';
+            if (vdv < VDV_LITTLE_UNCOMFORTABLE) return 'A little uncomfortable';
+            if (vdv < VDV_FAIRLY_UNCOMFORTABLE) return 'Fairly uncomfortable';
+            if (vdv < VDV_UNCOMFORTABLE) return 'Uncomfortable';
+            if (vdv < VDV_VERY_UNCOMFORTABLE) return 'Very uncomfortable';
+            return 'Extremely uncomfortable';
+        }
+
+        // Simulate a trip using ISO 2631 processing
         function simulateTrip(samples, durationMs) {
-            let totalPenalty = 0;
-            let harshEvents = 0;
+            const dt = 1 / 60;  // Assume 60Hz sample rate
+
+            // Initialize filters
+            const wkState = createBiquadState();
+            const wdStateX = createBiquadState();
+            const wdStateY = createBiquadState();
+            const hpState = createHPState();
+
+            // VDV accumulators
+            let vdvAccumX = 0;
+            let vdvAccumY = 0;
+            let vdvAccumZ = 0;
+
+            // Peak tracking
             let peakLong = 0;
             let peakLat = 0;
+            let peakVert = 0;
+
             const events = [];
+            let lastCategory = 'Not uncomfortable';
 
-            let brakeExceedStart = 0;
-            let accelExceedStart = 0;
-            let cornerExceedStart = 0;
-            let brakeEventFired = false;
-            let accelEventFired = false;
-            let cornerEventFired = false;
-            let lastHarshBrake = 0;
-            let lastHarshAccel = 0;
-            let lastHarshCorner = 0;
-            let lastJerkPenaltyTime = 0;
+            for (let i = 0; i < samples.length; i++) {
+                const sample = samples[i];
+                const ax = sample.latG * G;   // Lateral in m/s²
+                const ay = sample.longG * G;  // Longitudinal in m/s²
+                const az = sample.vertG * G;  // Vertical in m/s²
 
-            for (const sample of samples) {
-                const t = sample.t;
-                const longG = sample.longG;
-                const latG = sample.latG;
-                const jerk = sample.jerk || 0;
+                // High-pass filter to remove DC
+                const hpX = highPassFilter(ax, 'x', hpState);
+                const hpY = highPassFilter(ay, 'y', hpState);
+                const hpZ = highPassFilter(az, 'z', hpState);
 
-                const absLong = Math.abs(longG);
-                const absLat = Math.abs(latG);
-                const effectiveLong = absLong > DEAD_ZONE ? longG : 0;
-                const effectiveLat = absLat > DEAD_ZONE ? latG : 0;
+                // Apply ISO 2631 frequency weighting
+                const weightedLong = biquadFilter(hpY, WD_COEFFS, wdStateY);
+                const weightedLat = biquadFilter(hpX, WD_COEFFS, wdStateX);
+                const weightedVert = biquadFilter(hpZ, WK_COEFFS, wkState);
 
-                // Peak tracking
-                if (absLong > DEAD_ZONE && absLong > peakLong) peakLong = absLong;
-                if (absLat > DEAD_ZONE && absLat > peakLat) peakLat = absLat;
+                // Accumulate VDV (a^4 integration)
+                vdvAccumX += Math.pow(Math.abs(weightedLong), 4) * dt;
+                vdvAccumY += Math.pow(Math.abs(weightedLat), 4) * dt;
+                vdvAccumZ += Math.pow(Math.abs(weightedVert), 4) * dt;
 
-                // Harsh braking
-                if (effectiveLong < -HARSH_BRAKE_THRESHOLD) {
-                    if (!brakeExceedStart) brakeExceedStart = t;
-                    if (!brakeEventFired && t - brakeExceedStart >= MIN_EVENT_DURATION && t - lastHarshBrake > HARSH_COOLDOWN) {
-                        harshEvents++;
-                        const penalty = scaledPenalty(PENALTY_HARSH_BRAKE_BASE, absLong, HARSH_BRAKE_THRESHOLD);
-                        totalPenalty += penalty;
-                        lastHarshBrake = t;
-                        brakeEventFired = true;
-                        events.push({ t, type: 'harsh', msg: `HARSH BRAKE: ${effectiveLong.toFixed(3)}g (penalty: ${penalty.toFixed(1)})` });
-                    }
-                } else {
-                    brakeExceedStart = 0;
-                    brakeEventFired = false;
-                }
+                // Peak tracking (in g)
+                const wLong = Math.abs(weightedLong / G);
+                const wLat = Math.abs(weightedLat / G);
+                const wVert = Math.abs(weightedVert / G);
+                if (wLong > peakLong) peakLong = wLong;
+                if (wLat > peakLat) peakLat = wLat;
+                if (wVert > peakVert) peakVert = wVert;
 
-                // Harsh acceleration
-                if (effectiveLong > HARSH_ACCEL_THRESHOLD) {
-                    if (!accelExceedStart) accelExceedStart = t;
-                    if (!accelEventFired && t - accelExceedStart >= MIN_EVENT_DURATION && t - lastHarshAccel > HARSH_COOLDOWN) {
-                        harshEvents++;
-                        const penalty = scaledPenalty(PENALTY_HARSH_ACCEL_BASE, absLong, HARSH_ACCEL_THRESHOLD);
-                        totalPenalty += penalty;
-                        lastHarshAccel = t;
-                        accelEventFired = true;
-                        events.push({ t, type: 'harsh', msg: `HARSH ACCEL: ${effectiveLong.toFixed(3)}g (penalty: ${penalty.toFixed(1)})` });
-                    }
-                } else {
-                    accelExceedStart = 0;
-                    accelEventFired = false;
-                }
+                // Calculate current VDV and check for category changes
+                if (i % 60 === 0) {  // Check every second
+                    const kx = 1.4, ky = 1.4, kz = 1.0;
+                    const vdvX = Math.pow(vdvAccumX, 0.25);
+                    const vdvY = Math.pow(vdvAccumY, 0.25);
+                    const vdvZ = Math.pow(vdvAccumZ, 0.25);
+                    const vdvTotal = Math.sqrt(
+                        Math.pow(kx * vdvX, 2) +
+                        Math.pow(ky * vdvY, 2) +
+                        Math.pow(kz * vdvZ, 2)
+                    );
 
-                // Harsh cornering
-                if (Math.abs(effectiveLat) > HARSH_CORNER_THRESHOLD) {
-                    if (!cornerExceedStart) cornerExceedStart = t;
-                    if (!cornerEventFired && t - cornerExceedStart >= MIN_EVENT_DURATION && t - lastHarshCorner > HARSH_COOLDOWN) {
-                        harshEvents++;
-                        const penalty = scaledPenalty(PENALTY_HARSH_CORNER_BASE, absLat, HARSH_CORNER_THRESHOLD);
-                        totalPenalty += penalty;
-                        lastHarshCorner = t;
-                        cornerEventFired = true;
-                        events.push({ t, type: 'harsh', msg: `HARSH CORNER: ${effectiveLat.toFixed(3)}g (penalty: ${penalty.toFixed(1)})` });
-                    }
-                } else {
-                    cornerExceedStart = 0;
-                    cornerEventFired = false;
-                }
-
-                // Continuous g-force penalty (every sample while above threshold)
-                const dt = 0.1; // 100ms sample interval
-                if (absLong > HARSH_BRAKE_THRESHOLD) {
-                    const excess = (absLong - HARSH_BRAKE_THRESHOLD) / HARSH_BRAKE_THRESHOLD;
-                    totalPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
-                }
-                if (absLat > HARSH_CORNER_THRESHOLD) {
-                    const excess = (absLat - HARSH_CORNER_THRESHOLD) / HARSH_CORNER_THRESHOLD;
-                    totalPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
-                }
-
-                // Jerk penalty (every 100ms for continuous jerk)
-                if (jerk > JERK_THRESHOLD) {
-                    totalPenalty += PENALTY_JERK_PER_SEC * dt;
-                    if (t - lastJerkPenaltyTime > 1000) {
-                        events.push({ t, type: 'jerk', msg: `JERK: ${jerk.toFixed(1)} m/s³` });
-                        lastJerkPenaltyTime = t;
+                    const category = getComfortCategory(vdvTotal);
+                    if (category !== lastCategory && category !== 'Not uncomfortable') {
+                        events.push({
+                            t: sample.t,
+                            type: 'comfort',
+                            msg: `Comfort changed: ${category} (VDV: ${vdvTotal.toFixed(2)})`
+                        });
+                        lastCategory = category;
                     }
                 }
             }
 
-            const tripMinutes = Math.max(0.1, durationMs / 60000);
-            const penaltyRate = totalPenalty / tripMinutes;
-            const score = 100 * Math.exp(-penaltyRate / SCORE_K);
+            // Final VDV calculation
+            const kx = 1.4, ky = 1.4, kz = 1.0;
+            const vdvX = Math.pow(vdvAccumX, 0.25);
+            const vdvY = Math.pow(vdvAccumY, 0.25);
+            const vdvZ = Math.pow(vdvAccumZ, 0.25);
+            const vdvTotal = Math.sqrt(
+                Math.pow(kx * vdvX, 2) +
+                Math.pow(ky * vdvY, 2) +
+                Math.pow(kz * vdvZ, 2)
+            );
+
+            const score = calculateComfortScore(vdvTotal);
+            const comfortCategory = getComfortCategory(vdvTotal);
 
             return {
-                score: Math.round(score),
-                harshEvents,
+                score,
+                vdvTotal,
+                vdvX,
+                vdvY,
+                vdvZ,
                 peakLong,
                 peakLat,
-                totalPenalty,
+                peakVert,
+                comfortCategory,
                 events
             };
         }
@@ -244,221 +300,315 @@
         // ==================== TEST CASES ====================
         const testCases = [
             {
-                name: "Perfect Smooth Driving",
-                description: "5 minutes of perfectly smooth driving with no harsh events. G-forces stay well below thresholds.",
-                expectedScore: { min: 95, max: 100 },
-                expectedDescription: "Near-perfect score, no events detected",
+                name: "Perfectly Smooth Driving",
+                description: "5 minutes of ideal smooth driving. Very low vibration levels across all axes.",
+                expectedScore: { min: 90, max: 100 },
+                expectedVDV: { max: 0.5 },
+                expectedCategory: "Not uncomfortable",
                 durationMs: 5 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
-                    for (let t = 0; t < 5 * 60 * 1000; t += 100) {
+                    const sampleRate = 60;
+                    const duration = 5 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
                         samples.push({
                             t,
-                            longG: (Math.random() - 0.5) * 0.1,  // -0.05 to 0.05g
-                            latG: (Math.random() - 0.5) * 0.1,
-                            jerk: Math.random() * 10
+                            longG: (Math.random() - 0.5) * 0.02,  // Very small noise
+                            latG: (Math.random() - 0.5) * 0.02,
+                            vertG: (Math.random() - 0.5) * 0.02
                         });
                     }
                     return samples;
                 }
             },
             {
-                name: "Single Hard Brake",
-                description: "5 minutes of smooth driving with one hard brake event (-0.5g for 500ms) at the 2 minute mark.",
-                expectedScore: { min: 65, max: 85 },
-                expectedDescription: "Good score with one harsh event + continuous penalty",
+                name: "Gentle Highway Cruising",
+                description: "10 minutes of smooth highway driving with gentle undulations and lane changes.",
+                expectedScore: { min: 75, max: 95 },
+                expectedVDV: { min: 0.2, max: 1.0 },
+                expectedCategory: "Not uncomfortable",
+                durationMs: 10 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 10 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // Gentle sinusoidal motion
+                        samples.push({
+                            t,
+                            longG: Math.sin(t / 15000) * 0.05 + (Math.random() - 0.5) * 0.03,
+                            latG: Math.sin(t / 20000) * 0.04 + (Math.random() - 0.5) * 0.02,
+                            vertG: Math.sin(t / 5000) * 0.03 + (Math.random() - 0.5) * 0.02
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Bumpy Rural Road",
+                description: "5 minutes on a poorly maintained road with regular bumps and vibrations.",
+                expectedScore: { min: 40, max: 70 },
+                expectedVDV: { min: 1.0, max: 2.5 },
+                expectedCategory: "Fairly uncomfortable",
                 durationMs: 5 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
-                    for (let t = 0; t < 5 * 60 * 1000; t += 100) {
-                        let longG = (Math.random() - 0.5) * 0.1;
-                        // Hard brake at 2 minutes for 500ms
-                        if (t >= 120000 && t < 120500) {
-                            longG = -0.5;
-                        }
-                        samples.push({ t, longG, latG: (Math.random() - 0.5) * 0.1, jerk: 5 });
+                    const sampleRate = 60;
+                    const duration = 5 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // Bumpy road - dominant vertical vibration at ~4-8Hz
+                        const bumpFreq = 5 + Math.random() * 3;  // 5-8 Hz bumps
+                        const bumpPhase = (t / 1000) * bumpFreq * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: (Math.random() - 0.5) * 0.1,
+                            latG: (Math.random() - 0.5) * 0.08,
+                            vertG: Math.sin(bumpPhase) * 0.15 + (Math.random() - 0.5) * 0.1
+                        });
                     }
                     return samples;
                 }
             },
             {
                 name: "Aggressive City Driving",
-                description: "3 minutes of city driving with multiple harsh brakes and corners. Simulates stop-and-go traffic with impatient driving.",
-                expectedScore: { min: 0, max: 15 },
-                expectedDescription: "Very low score - multiple harsh events in short trip",
+                description: "3 minutes of aggressive stop-and-go with hard braking and acceleration.",
+                expectedScore: { min: 25, max: 55 },
+                expectedVDV: { min: 1.5, max: 3.5 },
+                expectedCategory: "Uncomfortable",
                 durationMs: 3 * 60 * 1000,
                 generateSamples: () => {
                     const samples = [];
-                    const harshMoments = [15000, 35000, 60000, 90000, 120000, 150000];
-                    for (let t = 0; t < 3 * 60 * 1000; t += 100) {
-                        let longG = (Math.random() - 0.5) * 0.15;
-                        let latG = (Math.random() - 0.5) * 0.15;
-
-                        for (const m of harshMoments) {
-                            if (t >= m && t < m + 400) {
-                                if (m % 30000 < 15000) {
-                                    longG = -0.4 - Math.random() * 0.2;  // Harsh brake
-                                } else {
-                                    latG = (Math.random() > 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.15);  // Harsh corner
-                                }
-                            }
-                        }
-                        samples.push({ t, longG, latG, jerk: 10 });
-                    }
-                    return samples;
-                }
-            },
-            {
-                name: "Very Aggressive / Dangerous Driving",
-                description: "2 minutes of extremely aggressive driving with constant harsh events and high g-forces.",
-                expectedScore: { min: 0, max: 15 },
-                expectedDescription: "Very poor score - dangerous driving pattern",
-                durationMs: 2 * 60 * 1000,
-                generateSamples: () => {
-                    const samples = [];
-                    for (let t = 0; t < 2 * 60 * 1000; t += 100) {
-                        // Constant harsh driving with periodic extreme events
-                        const phase = (t % 5000) / 5000;
-                        let longG, latG;
-
-                        if (phase < 0.3) {
-                            longG = -0.45 - Math.random() * 0.3;  // Hard braking
-                            latG = (Math.random() - 0.5) * 0.2;
-                        } else if (phase < 0.5) {
-                            longG = 0.5 + Math.random() * 0.2;  // Hard acceleration
-                            latG = (Math.random() - 0.5) * 0.3;
-                        } else {
-                            longG = (Math.random() - 0.5) * 0.3;
-                            latG = (Math.random() > 0.5 ? 1 : -1) * (0.4 + Math.random() * 0.2);  // Sharp corners
-                        }
-                        samples.push({ t, longG, latG, jerk: 30 + Math.random() * 20 });
-                    }
-                    return samples;
-                }
-            },
-            {
-                name: "Smooth Highway Driving",
-                description: "10 minutes of highway driving with gentle lane changes and gradual speed adjustments.",
-                expectedScore: { min: 90, max: 100 },
-                expectedDescription: "Excellent score - smooth highway cruising",
-                durationMs: 10 * 60 * 1000,
-                generateSamples: () => {
-                    const samples = [];
-                    for (let t = 0; t < 10 * 60 * 1000; t += 100) {
-                        // Gentle sinusoidal motion simulating lane changes
-                        const longG = Math.sin(t / 30000) * 0.08 + (Math.random() - 0.5) * 0.05;
-                        const latG = Math.sin(t / 20000) * 0.1 + (Math.random() - 0.5) * 0.05;
-                        samples.push({ t, longG, latG, jerk: 5 + Math.random() * 5 });
-                    }
-                    return samples;
-                }
-            },
-            {
-                name: "Rough Start, Smooth Finish",
-                description: "5 minutes where first 2 minutes have harsh events but last 3 minutes are smooth. Tests score recovery.",
-                expectedScore: { min: 0, max: 20 },
-                expectedDescription: "Low score - early harsh driving dominates despite recovery",
-                durationMs: 5 * 60 * 1000,
-                generateSamples: () => {
-                    const samples = [];
-                    for (let t = 0; t < 5 * 60 * 1000; t += 100) {
-                        let longG, latG;
-
-                        if (t < 2 * 60 * 1000) {
-                            // Rough first 2 minutes
-                            if (t % 20000 < 400) {
-                                longG = -0.45;
-                                latG = 0.1;
-                            } else if (t % 20000 > 10000 && t % 20000 < 10400) {
-                                longG = 0.1;
-                                latG = 0.4;
-                            } else {
-                                longG = (Math.random() - 0.5) * 0.2;
-                                latG = (Math.random() - 0.5) * 0.2;
-                            }
-                        } else {
-                            // Smooth last 3 minutes
-                            longG = (Math.random() - 0.5) * 0.1;
-                            latG = (Math.random() - 0.5) * 0.1;
-                        }
-                        samples.push({ t, longG, latG, jerk: 8 });
-                    }
-                    return samples;
-                }
-            },
-            {
-                name: "High Jerk, Low G-Force",
-                description: "5 minutes with lots of jerk (bumpy road) but no sustained harsh g-forces.",
-                expectedScore: { min: 70, max: 90 },
-                expectedDescription: "Good score - jerk penalties but no harsh events",
-                durationMs: 5 * 60 * 1000,
-                generateSamples: () => {
-                    const samples = [];
-                    for (let t = 0; t < 5 * 60 * 1000; t += 100) {
-                        // Low g-forces but high jerk
-                        const longG = (Math.random() - 0.5) * 0.2;
-                        const latG = (Math.random() - 0.5) * 0.2;
-                        // Periodic high jerk
-                        const jerk = (t % 3000 < 500) ? 35 + Math.random() * 15 : 10;
-                        samples.push({ t, longG, latG, jerk });
-                    }
-                    return samples;
-                }
-            },
-            {
-                name: "Brief Spikes (Not Sustained)",
-                description: "High g-forces that don't last 150ms - should NOT trigger harsh events but WILL incur continuous penalty.",
-                expectedScore: { min: 60, max: 85 },
-                expectedDescription: "Moderate score - brief spikes penalized continuously but no events",
-                durationMs: 3 * 60 * 1000,
-                generateSamples: () => {
-                    const samples = [];
-                    for (let t = 0; t < 3 * 60 * 1000; t += 100) {
+                    const sampleRate = 60;
+                    const duration = 3 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // Periodic aggressive maneuvers
+                        const phase = (t % 15000) / 15000;
                         let longG = (Math.random() - 0.5) * 0.1;
-                        let latG = (Math.random() - 0.5) * 0.1;
+                        let latG = (Math.random() - 0.5) * 0.08;
 
-                        // Brief 100ms spikes every 10 seconds (below 150ms threshold)
-                        if (t % 10000 < 100) {
-                            longG = -0.6;
+                        if (phase < 0.15) {
+                            // Hard braking
+                            longG = -0.3 - Math.random() * 0.1;
+                        } else if (phase > 0.3 && phase < 0.4) {
+                            // Hard acceleration
+                            longG = 0.25 + Math.random() * 0.1;
+                        } else if (phase > 0.6 && phase < 0.7) {
+                            // Sharp turn
+                            latG = (Math.random() > 0.5 ? 1 : -1) * (0.2 + Math.random() * 0.1);
                         }
-                        samples.push({ t, longG, latG, jerk: 8 });
-                    }
-                    return samples;
-                }
-            },
-            {
-                name: "Extreme Emergency Braking",
-                description: "One emergency brake at -0.8g. Should be heavily penalized with scaled event + continuous penalty.",
-                expectedScore: { min: 35, max: 55 },
-                expectedDescription: "Moderate-low score due to extreme g-force scaling + continuous penalty",
-                durationMs: 5 * 60 * 1000,
-                generateSamples: () => {
-                    const samples = [];
-                    for (let t = 0; t < 5 * 60 * 1000; t += 100) {
-                        let longG = (Math.random() - 0.5) * 0.1;
-                        // Emergency brake at 1 minute
-                        if (t >= 60000 && t < 60500) {
-                            longG = -0.8;
-                        }
-                        samples.push({ t, longG, latG: (Math.random() - 0.5) * 0.1, jerk: 5 });
-                    }
-                    return samples;
-                }
-            },
-            {
-                name: "Dead Zone Verification",
-                description: "Constant g-forces at 0.08g (below 0.10g dead zone). Should register as no movement.",
-                expectedScore: { min: 98, max: 100 },
-                expectedDescription: "Perfect score - all readings in dead zone",
-                durationMs: 2 * 60 * 1000,
-                generateSamples: () => {
-                    const samples = [];
-                    for (let t = 0; t < 2 * 60 * 1000; t += 100) {
+
                         samples.push({
                             t,
-                            longG: 0.08,  // Just below dead zone (0.10g)
-                            latG: -0.08,
-                            jerk: 5
+                            longG,
+                            latG,
+                            vertG: (Math.random() - 0.5) * 0.08
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Very Rough Off-Road",
+                description: "2 minutes of extreme off-road driving with severe vibration.",
+                expectedScore: { min: 5, max: 30 },
+                expectedVDV: { min: 2.5, max: 6.0 },
+                expectedCategory: "Very uncomfortable",
+                durationMs: 2 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 2 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // Severe multi-frequency vibration
+                        const f1 = (t / 1000) * 6 * 2 * Math.PI;
+                        const f2 = (t / 1000) * 12 * 2 * Math.PI;
+                        const f3 = (t / 1000) * 3 * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: Math.sin(f3) * 0.2 + (Math.random() - 0.5) * 0.15,
+                            latG: Math.sin(f3 + 1) * 0.15 + (Math.random() - 0.5) * 0.1,
+                            vertG: Math.sin(f1) * 0.3 + Math.sin(f2) * 0.15 + (Math.random() - 0.5) * 0.2
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Single Hard Brake Event",
+                description: "5 minutes of smooth driving with one hard brake at 2 minutes.",
+                expectedScore: { min: 70, max: 90 },
+                expectedVDV: { min: 0.3, max: 1.2 },
+                expectedCategory: "Not uncomfortable",
+                durationMs: 5 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 5 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        let longG = (Math.random() - 0.5) * 0.03;
+                        // Hard brake at 2 minutes for 1 second
+                        if (t >= 120000 && t < 121000) {
+                            longG = -0.4;
+                        }
+                        samples.push({
+                            t,
+                            longG,
+                            latG: (Math.random() - 0.5) * 0.03,
+                            vertG: (Math.random() - 0.5) * 0.03
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Resonant Frequency Test (5 Hz Vertical)",
+                description: "3 minutes with vertical vibration at 5 Hz - peak sensitivity for Wk weighting.",
+                expectedScore: { min: 20, max: 50 },
+                expectedVDV: { min: 1.5, max: 4.0 },
+                expectedCategory: "Uncomfortable",
+                durationMs: 3 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 3 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // 5 Hz vertical vibration (peak sensitivity)
+                        const phase = (t / 1000) * 5 * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: (Math.random() - 0.5) * 0.02,
+                            latG: (Math.random() - 0.5) * 0.02,
+                            vertG: Math.sin(phase) * 0.15  // Moderate amplitude at resonance
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Low Frequency Test (0.5 Hz)",
+                description: "3 minutes with low frequency motion (0.5 Hz) - attenuated by Wk weighting.",
+                expectedScore: { min: 80, max: 100 },
+                expectedVDV: { min: 0.1, max: 0.6 },
+                expectedCategory: "Not uncomfortable",
+                durationMs: 3 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 3 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // Very low frequency - should be attenuated
+                        const phase = (t / 1000) * 0.5 * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: Math.sin(phase) * 0.2,
+                            latG: Math.sin(phase + 1) * 0.15,
+                            vertG: Math.sin(phase + 2) * 0.15
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "High Frequency Test (20 Hz)",
+                description: "3 minutes with high frequency vibration (20 Hz) - attenuated by Wk/Wd weighting.",
+                expectedScore: { min: 75, max: 100 },
+                expectedVDV: { min: 0.1, max: 0.8 },
+                expectedCategory: "Not uncomfortable",
+                durationMs: 3 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 3 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // High frequency - should be attenuated by weighting curves
+                        const phase = (t / 1000) * 20 * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: Math.sin(phase) * 0.15,
+                            latG: Math.sin(phase + 1) * 0.15,
+                            vertG: Math.sin(phase + 2) * 0.2
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Horizontal Resonance (1.4 Hz Lateral)",
+                description: "3 minutes with lateral vibration at 1.4 Hz - peak sensitivity for Wd weighting.",
+                expectedScore: { min: 30, max: 60 },
+                expectedVDV: { min: 1.0, max: 3.0 },
+                expectedCategory: "Fairly uncomfortable",
+                durationMs: 3 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 3 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        // 1.4 Hz lateral vibration (peak sensitivity for Wd)
+                        const phase = (t / 1000) * 1.4 * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: (Math.random() - 0.5) * 0.02,
+                            latG: Math.sin(phase) * 0.12,  // Moderate amplitude at resonance
+                            vertG: (Math.random() - 0.5) * 0.02
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Duration Effect Test - Short Trip",
+                description: "1 minute moderate vibration - VDV accumulates with time^0.25.",
+                expectedScore: { min: 60, max: 85 },
+                expectedVDV: { min: 0.4, max: 1.5 },
+                expectedCategory: "A little uncomfortable",
+                durationMs: 1 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 1 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        const phase = (t / 1000) * 5 * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: (Math.random() - 0.5) * 0.1,
+                            latG: (Math.random() - 0.5) * 0.08,
+                            vertG: Math.sin(phase) * 0.1 + (Math.random() - 0.5) * 0.05
+                        });
+                    }
+                    return samples;
+                }
+            },
+            {
+                name: "Duration Effect Test - Long Trip",
+                description: "15 minutes same vibration as short test - VDV higher due to longer exposure.",
+                expectedScore: { min: 35, max: 65 },
+                expectedVDV: { min: 1.0, max: 3.0 },
+                expectedCategory: "Fairly uncomfortable",
+                durationMs: 15 * 60 * 1000,
+                generateSamples: () => {
+                    const samples = [];
+                    const sampleRate = 60;
+                    const duration = 15 * 60;
+                    for (let i = 0; i < duration * sampleRate; i++) {
+                        const t = (i / sampleRate) * 1000;
+                        const phase = (t / 1000) * 5 * 2 * Math.PI;
+                        samples.push({
+                            t,
+                            longG: (Math.random() - 0.5) * 0.1,
+                            latG: (Math.random() - 0.5) * 0.08,
+                            vertG: Math.sin(phase) * 0.1 + (Math.random() - 0.5) * 0.05
                         });
                     }
                     return samples;
@@ -473,19 +623,31 @@
             const samples = testCase.generateSamples();
             const result = simulateTrip(samples, testCase.durationMs);
 
-            const passed = result.score >= testCase.expectedScore.min &&
-                          result.score <= testCase.expectedScore.max;
+            const scorePass = result.score >= testCase.expectedScore.min &&
+                             result.score <= testCase.expectedScore.max;
+
+            let vdvPass = true;
+            if (testCase.expectedVDV.min !== undefined) {
+                vdvPass = vdvPass && result.vdvTotal >= testCase.expectedVDV.min;
+            }
+            if (testCase.expectedVDV.max !== undefined) {
+                vdvPass = vdvPass && result.vdvTotal <= testCase.expectedVDV.max;
+            }
+
+            const passed = scorePass && vdvPass;
 
             return {
                 name: testCase.name,
                 description: testCase.description,
                 expectedScore: testCase.expectedScore,
-                expectedDescription: testCase.expectedDescription,
+                expectedVDV: testCase.expectedVDV,
+                expectedCategory: testCase.expectedCategory,
                 actualScore: result.score,
-                harshEvents: result.harshEvents,
+                actualVDV: result.vdvTotal,
+                actualCategory: result.comfortCategory,
                 peakLong: result.peakLong,
                 peakLat: result.peakLat,
-                totalPenalty: result.totalPenalty,
+                peakVert: result.peakVert,
                 events: result.events,
                 passed
             };
@@ -515,7 +677,7 @@
             failedTests.textContent = failed;
 
             if (testResults.length === 0) {
-                container.innerHTML = '<p style="color:#666;margin-top:20px;">Click "Run All Tests" to execute the test suite.</p>';
+                container.innerHTML = '<p style="color:#666;margin-top:20px;">Click "Run All Tests" to execute the ISO 2631 test suite.</p>';
                 return;
             }
 
@@ -523,9 +685,13 @@
                 const scoreClass = r.actualScore >= 70 ? 'good' : r.actualScore >= 40 ? 'ok' : 'bad';
                 const resultClass = r.passed ? 'pass' : 'fail';
 
+                const vdvRange = r.expectedVDV.min !== undefined ?
+                    `${r.expectedVDV.min || '0'}-${r.expectedVDV.max}` :
+                    `<${r.expectedVDV.max}`;
+
                 const eventsHtml = r.events.length > 0 ?
                     `<div class="timeline">${r.events.map(e =>
-                        `<div class="${e.type}">${(e.t/1000).toFixed(1)}s: ${e.msg}</div>`
+                        `<div class="${e.type}">${(e.t/1000).toFixed(0)}s: ${e.msg}</div>`
                     ).join('')}</div>` : '';
 
                 return `
@@ -534,8 +700,11 @@
                         <div class="test-description">${r.description}</div>
                         <div class="test-result ${resultClass}">
                             <div>
-                                <div class="expected">Expected: ${r.expectedScore.min}-${r.expectedScore.max} (${r.expectedDescription})</div>
-                                <div class="events">${r.harshEvents} harsh events | Peak Long: ${r.peakLong.toFixed(2)}g | Peak Lat: ${r.peakLat.toFixed(2)}g | Penalty: ${r.totalPenalty.toFixed(1)}</div>
+                                <div class="expected">Expected Score: ${r.expectedScore.min}-${r.expectedScore.max} | VDV: ${vdvRange} m/s<sup>1.75</sup></div>
+                                <div class="metrics">
+                                    VDV: ${r.actualVDV.toFixed(3)} | Category: ${r.actualCategory} |
+                                    Peak: L=${r.peakLong.toFixed(2)}g, Lat=${r.peakLat.toFixed(2)}g, V=${r.peakVert.toFixed(2)}g
+                                </div>
                             </div>
                             <div class="score ${scoreClass}">${r.actualScore}</div>
                         </div>

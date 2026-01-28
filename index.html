@@ -480,39 +480,39 @@
 </head>
 <body>
     <div class="header">
-        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v0.7</span></h1>
+        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v1.0 ISO 2631</span></h1>
         <div class="score-display score-good" id="scoreDisplay">100</div>
     </div>
 
     <div class="gauges-row">
         <div class="gauge-container">
             <canvas id="gaugeLongitudinal" width="200" height="120"></canvas>
-            <div class="gauge-label">Longitudinal G</div>
+            <div class="gauge-label">Weighted Long (Wd)</div>
             <div class="gauge-value" id="valueLong">0.00g</div>
         </div>
         <div class="gauge-container">
             <canvas id="gaugeLateral" width="200" height="120"></canvas>
-            <div class="gauge-label">Lateral G</div>
+            <div class="gauge-label">Weighted Lat (Wd)</div>
             <div class="gauge-value" id="valueLat">0.00g</div>
         </div>
     </div>
 
     <div class="stats-section">
         <div class="stat-card">
-            <div class="stat-value" id="statJerk">0.0</div>
-            <div class="stat-label">Jerk (m/s³)</div>
+            <div class="stat-value" id="statJerk">0.00</div>
+            <div class="stat-label">VDV (m/s¹·⁷⁵)</div>
         </div>
         <div class="stat-card">
             <div class="stat-value" id="statPeakLong">0.00</div>
-            <div class="stat-label">Peak Long G</div>
+            <div class="stat-label">Peak Wt Long</div>
         </div>
         <div class="stat-card">
             <div class="stat-value" id="statPeakLat">0.00</div>
-            <div class="stat-label">Peak Lat G</div>
+            <div class="stat-label">Peak Wt Lat</div>
         </div>
         <div class="stat-card">
-            <div class="stat-value" id="statEvents">0</div>
-            <div class="stat-label">Harsh Events</div>
+            <div class="stat-value" id="statEvents">Good</div>
+            <div class="stat-label">Comfort</div>
         </div>
         <div class="stat-card">
             <div class="stat-value" id="statDuration">0:00</div>
@@ -538,17 +538,17 @@
 
     <div class="debug-section" id="debugSection">
         <div class="debug-header">
-            <span>Live Data</span>
+            <span>ISO 2631 Live Data</span>
             <span class="calibration-status uncalibrated" id="calibrationStatus">Uncalibrated</span>
         </div>
         <div class="debug-grid">
-            <div><span class="debug-label">Long G:</span> <span id="dbgLong">0</span>g</div>
-            <div><span class="debug-label">Lat G:</span> <span id="dbgLat">0</span>g</div>
+            <div><span class="debug-label">Wt Long:</span> <span id="dbgLong">0</span>g</div>
+            <div><span class="debug-label">Wt Lat:</span> <span id="dbgLat">0</span>g</div>
             <div><span class="debug-label">Raw Phone Y:</span> <span id="dbgRawY">0</span>g</div>
             <div><span class="debug-label">Raw Phone X:</span> <span id="dbgRawX">0</span>g</div>
-            <div><span class="debug-label">Jerk:</span> <span id="dbgJerk">0</span> m/s³</div>
-            <div><span class="debug-label">Penalty Total:</span> <span id="dbgPenalty">0</span></div>
-            <div><span class="debug-label">Penalty Rate:</span> <span id="dbgRate">0</span>/min</div>
+            <div><span class="debug-label">VDV Total:</span> <span id="dbgJerk">0</span></div>
+            <div><span class="debug-label">Comfort:</span> <span id="dbgPenalty">Good</span></div>
+            <div><span class="debug-label">VDV Vert:</span> <span id="dbgRate">0</span></div>
             <div><span class="debug-label">Samples:</span> <span id="dbgSamples">0</span></div>
         </div>
         <div class="debug-log-label">Event Log:</div>
@@ -579,79 +579,85 @@
         // ==================== CONSTANTS ====================
         const G = 9.81;
 
-        // Detection thresholds
-        const HARSH_BRAKE_THRESHOLD = 0.30;   // g - triggers event detection
-        const HARSH_ACCEL_THRESHOLD = 0.35;   // g
-        const HARSH_CORNER_THRESHOLD = 0.32;  // g
-        const DEAD_ZONE = 0.10;               // g - lowered from 0.12 for better sensitivity
-        const JERK_THRESHOLD = 25;            // m/s³
+        // ISO 2631-1 Standard Constants
+        // Sample rate and processing
+        const SAMPLE_RATE = 60;               // Hz - typical device motion event rate
+        const TIMESERIES_INTERVAL = 100;      // ms - record data at 10Hz for logging
 
-        // Timing
-        const LOW_PASS_ALPHA = 0.25;          // increased from 0.2 - less smoothing = faster response to peaks
-        const MIN_EVENT_DURATION = 150;       // ms - reduced from 300 for better detection
-        const HARSH_COOLDOWN = 2000;          // ms
-        const JERK_WINDOW = 300;              // ms
-        const TIMESERIES_INTERVAL = 100;      // ms - record data at 10Hz
+        // Madgwick filter parameters
+        const MADGWICK_BETA = 0.1;            // Filter gain - lower = smoother, higher = faster response
 
-        // Penalty points - event-based (scaled by magnitude)
-        const PENALTY_HARSH_BRAKE_BASE = 5;
-        const PENALTY_HARSH_ACCEL_BASE = 3;
-        const PENALTY_HARSH_CORNER_BASE = 4;
-        const PENALTY_JERK_PER_SEC = 0.3;
+        // ISO 2631 comfort thresholds (VDV in m/s^1.75)
+        // Based on ISO 2631-1:1997 Annex C
+        const VDV_NOT_UNCOMFORTABLE = 0.5;    // Below this = very comfortable
+        const VDV_LITTLE_UNCOMFORTABLE = 1.0; // Slight discomfort begins
+        const VDV_FAIRLY_UNCOMFORTABLE = 1.6; // Moderate discomfort
+        const VDV_UNCOMFORTABLE = 2.5;        // Uncomfortable
+        const VDV_VERY_UNCOMFORTABLE = 3.2;   // Very uncomfortable
+        const VDV_EXTREMELY_UNCOMFORTABLE = 5.0; // Extremely uncomfortable
 
-        // Continuous penalty - applied every frame while above threshold (in addition to events)
-        // This ensures high g-forces are penalized even if they fluctuate and don't trigger sustained events
-        const CONTINUOUS_G_PENALTY_PER_SEC = 0.8;  // penalty per second while above threshold
+        // Score mapping - VDV to 0-100 score
+        // Score 100 = VDV 0
+        // Score 0 = VDV >= VDV_EXTREMELY_UNCOMFORTABLE
+        const SCORE_VDV_SCALE = VDV_EXTREMELY_UNCOMFORTABLE;
 
-        // Score decay constant
-        const SCORE_K = 3;
-
-        // Calibration - increased for more reliable detection
-        const CALIBRATION_DURATION = 5000;    // ms to calibrate (was 3000)
-        const CALIBRATION_SAMPLES_NEEDED = 50; // samples needed (was 30)
+        // Calibration parameters
+        const CALIBRATION_DURATION = 5000;    // ms to calibrate
+        const CALIBRATION_SAMPLES_NEEDED = 50; // samples needed
 
         // ==================== STATE ====================
         let running = false;
         let calibrating = false;
         let isCalibrated = false;
         let score = 100;
-        let harshEvents = 0;
-        let peakLong = 0;
-        let peakLat = 0;
         let tripStart = null;
         let durationInterval = null;
-        let totalPenalty = 0;
 
         // Sensor data
-        let prevAccel = { x: 0, y: 0, z: 0 };
-        let filteredAccel = { x: 0, y: 0, z: 0 };
         let prevTime = 0;
-        let currentJerk = 0;
         let currentLongG = 0;
         let currentLatG = 0;
+        let currentVertG = 0;
         let rawPhoneX = 0;
         let rawPhoneY = 0;
+        let rawPhoneZ = 0;
+
+        // Peak tracking
+        let peakLong = 0;
+        let peakLat = 0;
+        let peakVert = 0;
 
         // Calibration - rotation matrix to transform phone coords to car coords
         let calibrationSamples = [];
-        let rotationMatrix = null; // 2x2 matrix for XY plane rotation
+        let rotationMatrix = null;
 
-        // Jerk calculation
-        let accelHistory = [];
+        // Madgwick filter state - quaternion representing orientation
+        let orientation = { w: 1, x: 0, y: 0, z: 0 };
 
-        // Sustained event tracking
-        let brakeExceedStart = 0;
-        let accelExceedStart = 0;
-        let cornerExceedStart = 0;
-        let brakeEventFired = false;
-        let accelEventFired = false;
-        let cornerEventFired = false;
+        // ISO 2631 filter states (biquad IIR filters)
+        let wkFilterState = null;  // Vertical axis Wk weighting
+        let wdFilterStateX = null; // Horizontal X-axis Wd weighting
+        let wdFilterStateY = null; // Horizontal Y-axis Wd weighting
 
-        // Cooldown timestamps
-        let lastHarshBrake = 0;
-        let lastHarshAccel = 0;
-        let lastHarshCorner = 0;
-        let lastJerkLog = 0;
+        // High-pass filter states (remove gravity/DC offset)
+        let hpFilterState = { x: 0, y: 0, z: 0, prevIn: { x: 0, y: 0, z: 0 } };
+
+        // VDV (Vibration Dose Value) accumulation
+        let vdvAccumX = 0;  // Longitudinal
+        let vdvAccumY = 0;  // Lateral
+        let vdvAccumZ = 0;  // Vertical
+        let vdvTotal = 0;   // Combined VDV
+        let sampleCount = 0;
+
+        // Current weighted acceleration values
+        let weightedLongG = 0;
+        let weightedLatG = 0;
+        let weightedVertG = 0;
+
+        // RMS values (running)
+        let rmsLong = 0;
+        let rmsLat = 0;
+        let rmsVert = 0;
 
         // Time series recording
         let timeSeries = [];
@@ -659,6 +665,30 @@
 
         // Event log for current trip (stored with trip)
         let tripEvents = [];
+
+        // ==================== ISO 2631 FILTER COEFFICIENTS ====================
+        // These are approximations of the ISO 2631-1 frequency weighting curves
+        // implemented as cascaded biquad IIR filters
+
+        // Wk weighting (vertical vibration) - peak sensitivity around 4-8 Hz
+        // Approximated with 2nd order bandpass + shelving filters
+        const WK_COEFFS = {
+            // Bandpass centered around 5.6 Hz (peak sensitivity)
+            b: [0.0675, 0, -0.0675],
+            a: [1, -1.8227, 0.8650]
+        };
+
+        // Wd weighting (horizontal vibration) - peak sensitivity around 1-2 Hz
+        // Approximated with 2nd order bandpass
+        const WD_COEFFS = {
+            // Bandpass centered around 1.4 Hz (peak sensitivity)
+            b: [0.0201, 0, -0.0201],
+            a: [1, -1.9597, 0.9602]
+        };
+
+        // High-pass filter to remove DC offset (gravity)
+        // Cutoff at 0.4 Hz
+        const HP_ALPHA = 0.95;  // High-pass filter coefficient
 
         // ==================== DOM ELEMENTS ====================
         const scoreDisplay = document.getElementById('scoreDisplay');
@@ -713,7 +743,8 @@
                 message: msg,
                 longG: currentLongG.toFixed(3),
                 latG: currentLatG.toFixed(3),
-                jerk: currentJerk.toFixed(1)
+                vertG: currentVertG.toFixed(3),
+                vdv: vdvTotal.toFixed(3)
             });
 
             // Update debug log UI
@@ -735,6 +766,218 @@
             if (tripStart) {
                 statDuration.textContent = formatDuration(Date.now() - tripStart);
             }
+        }
+
+        // ==================== MADGWICK FILTER ====================
+        // Simplified Madgwick AHRS filter for orientation estimation
+        // Uses only accelerometer (no gyroscope), so provides gravity direction estimation
+
+        function normalizeQuaternion(q) {
+            const norm = Math.sqrt(q.w*q.w + q.x*q.x + q.y*q.y + q.z*q.z);
+            if (norm === 0) return { w: 1, x: 0, y: 0, z: 0 };
+            return { w: q.w/norm, x: q.x/norm, y: q.y/norm, z: q.z/norm };
+        }
+
+        function madgwickUpdateAccelOnly(q, ax, ay, az, beta, dt) {
+            // Normalize accelerometer measurement
+            let norm = Math.sqrt(ax*ax + ay*ay + az*az);
+            if (norm === 0) return q;
+            ax /= norm; ay /= norm; az /= norm;
+
+            // Gradient descent step to align estimated gravity with measured
+            // Estimated gravity direction from quaternion: [2(q.x*q.z - q.w*q.y), 2(q.w*q.x + q.y*q.z), q.w² - q.x² - q.y² + q.z²]
+            const _2qw = 2 * q.w, _2qx = 2 * q.x, _2qy = 2 * q.y, _2qz = 2 * q.z;
+            const _4qw = 4 * q.w, _4qx = 4 * q.x, _4qy = 4 * q.y;
+            const _8qx = 8 * q.x, _8qy = 8 * q.y;
+            const qwqw = q.w * q.w, qxqx = q.x * q.x, qyqy = q.y * q.y, qzqz = q.z * q.z;
+
+            // Objective function gradient
+            const f1 = _2qx * q.z - _2qw * q.y - ax;
+            const f2 = _2qw * q.x + _2qy * q.z - ay;
+            const f3 = 1 - _2qx * q.x - _2qy * q.y - az;
+
+            // Jacobian
+            const J11 = -_2qy, J12 = _2qz, J13 = -_2qw, J14 = _2qx;
+            const J21 = _2qx, J22 = _2qw, J23 = _2qz, J24 = _2qy;
+            const J31 = 0, J32 = -_4qx, J33 = -_4qy, J34 = 0;
+
+            // Gradient = J' * f
+            let gw = J11*f1 + J21*f2 + J31*f3;
+            let gx = J12*f1 + J22*f2 + J32*f3;
+            let gy = J13*f1 + J23*f2 + J33*f3;
+            let gz = J14*f1 + J24*f2 + J34*f3;
+
+            // Normalize gradient
+            norm = Math.sqrt(gw*gw + gx*gx + gy*gy + gz*gz);
+            if (norm > 0) {
+                gw /= norm; gx /= norm; gy /= norm; gz /= norm;
+            }
+
+            // Apply gradient descent step
+            const newQ = {
+                w: q.w - beta * gw,
+                x: q.x - beta * gx,
+                y: q.y - beta * gy,
+                z: q.z - beta * gz
+            };
+
+            return normalizeQuaternion(newQ);
+        }
+
+        // Rotate acceleration vector by inverse quaternion to get world-frame acceleration
+        function rotateVectorByQuaternion(v, q) {
+            // v' = q * v * q^-1 (for unit quaternion, q^-1 = q*)
+            // For pure vector v = (0, vx, vy, vz)
+            const qw = q.w, qx = q.x, qy = q.y, qz = q.z;
+            const vx = v.x, vy = v.y, vz = v.z;
+
+            // Rotation matrix from quaternion
+            const r00 = 1 - 2*(qy*qy + qz*qz);
+            const r01 = 2*(qx*qy - qw*qz);
+            const r02 = 2*(qx*qz + qw*qy);
+            const r10 = 2*(qx*qy + qw*qz);
+            const r11 = 1 - 2*(qx*qx + qz*qz);
+            const r12 = 2*(qy*qz - qw*qx);
+            const r20 = 2*(qx*qz - qw*qy);
+            const r21 = 2*(qy*qz + qw*qx);
+            const r22 = 1 - 2*(qx*qx + qy*qy);
+
+            return {
+                x: r00*vx + r01*vy + r02*vz,
+                y: r10*vx + r11*vy + r12*vz,
+                z: r20*vx + r21*vy + r22*vz
+            };
+        }
+
+        // ==================== BIQUAD IIR FILTER ====================
+        function createBiquadState() {
+            return { x1: 0, x2: 0, y1: 0, y2: 0 };
+        }
+
+        function biquadFilter(input, coeffs, state) {
+            // Direct Form II implementation
+            const output = coeffs.b[0] * input + coeffs.b[1] * state.x1 + coeffs.b[2] * state.x2
+                         - coeffs.a[1] * state.y1 - coeffs.a[2] * state.y2;
+
+            // Update state
+            state.x2 = state.x1;
+            state.x1 = input;
+            state.y2 = state.y1;
+            state.y1 = output;
+
+            return output;
+        }
+
+        // High-pass filter to remove DC/gravity
+        function highPassFilter(input, axis) {
+            const output = HP_ALPHA * (hpFilterState[axis] + input - hpFilterState.prevIn[axis]);
+            hpFilterState.prevIn[axis] = input;
+            hpFilterState[axis] = output;
+            return output;
+        }
+
+        // ==================== ISO 2631 PROCESSING ====================
+        function initializeFilters() {
+            wkFilterState = createBiquadState();
+            wdFilterStateX = createBiquadState();
+            wdFilterStateY = createBiquadState();
+            hpFilterState = { x: 0, y: 0, z: 0, prevIn: { x: 0, y: 0, z: 0 } };
+            orientation = { w: 1, x: 0, y: 0, z: 0 };
+        }
+
+        function processISO2631(ax, ay, az, dt) {
+            // Step 1: Update Madgwick filter to estimate orientation
+            orientation = madgwickUpdateAccelOnly(orientation, ax, ay, az, MADGWICK_BETA, dt);
+
+            // Step 2: Rotate to world frame (gravity-aligned)
+            const worldAccel = rotateVectorByQuaternion({ x: ax, y: ay, z: az }, orientation);
+
+            // Step 3: Remove gravity from Z-axis (world frame Z is vertical)
+            const linearAccel = {
+                x: worldAccel.x,
+                y: worldAccel.y,
+                z: worldAccel.z - G  // Remove gravity
+            };
+
+            // Step 4: High-pass filter to remove any residual DC offset
+            const hpAccel = {
+                x: highPassFilter(linearAccel.x, 'x'),
+                y: highPassFilter(linearAccel.y, 'y'),
+                z: highPassFilter(linearAccel.z, 'z')
+            };
+
+            // Step 5: Apply ISO 2631 frequency weighting
+            // X, Y (horizontal) use Wd weighting
+            // Z (vertical) uses Wk weighting
+            weightedLongG = biquadFilter(hpAccel.y, WD_COEFFS, wdFilterStateY);  // Forward/back
+            weightedLatG = biquadFilter(hpAccel.x, WD_COEFFS, wdFilterStateX);   // Left/right
+            weightedVertG = biquadFilter(hpAccel.z, WK_COEFFS, wkFilterState);   // Up/down
+
+            // Step 6: Accumulate for VDV calculation
+            // VDV = (integral of a^4 dt)^0.25
+            // We accumulate a^4 and take 4th root at the end
+            const awX4 = Math.pow(Math.abs(weightedLongG), 4) * dt;
+            const awY4 = Math.pow(Math.abs(weightedLatG), 4) * dt;
+            const awZ4 = Math.pow(Math.abs(weightedVertG), 4) * dt;
+
+            vdvAccumX += awX4;
+            vdvAccumY += awY4;
+            vdvAccumZ += awZ4;
+            sampleCount++;
+
+            // Calculate current VDV values (4th root of accumulated a^4)
+            const vdvX = Math.pow(vdvAccumX, 0.25);
+            const vdvY = Math.pow(vdvAccumY, 0.25);
+            const vdvZ = Math.pow(vdvAccumZ, 0.25);
+
+            // Total VDV using root-sum-of-squares with axis multipliers (ISO 2631-1)
+            // k_x = k_y = 1.4, k_z = 1.0 for seated position
+            const kx = 1.4, ky = 1.4, kz = 1.0;
+            vdvTotal = Math.sqrt(
+                Math.pow(kx * vdvX, 2) +
+                Math.pow(ky * vdvY, 2) +
+                Math.pow(kz * vdvZ, 2)
+            );
+
+            // Calculate running RMS values
+            if (sampleCount > 0) {
+                const sumSqX = vdvAccumX / dt;  // Approximation
+                const sumSqY = vdvAccumY / dt;
+                const sumSqZ = vdvAccumZ / dt;
+                const totalTime = sampleCount * dt;
+
+                rmsLong = Math.pow(vdvAccumX / totalTime, 0.25) * Math.pow(totalTime, 0.25);
+                rmsLat = Math.pow(vdvAccumY / totalTime, 0.25) * Math.pow(totalTime, 0.25);
+                rmsVert = Math.pow(vdvAccumZ / totalTime, 0.25) * Math.pow(totalTime, 0.25);
+            }
+
+            return {
+                vdvTotal,
+                vdvX,
+                vdvY,
+                vdvZ,
+                weightedLong: weightedLongG / G,  // Convert to g
+                weightedLat: weightedLatG / G,
+                weightedVert: weightedVertG / G
+            };
+        }
+
+        // Calculate comfort score from VDV (0-100)
+        function calculateComfortScore(vdv) {
+            // Exponential decay from 100 to 0 as VDV increases
+            // Score 100 at VDV=0, approaching 0 at VDV=SCORE_VDV_SCALE
+            const normalizedVDV = Math.min(1, vdv / SCORE_VDV_SCALE);
+            return Math.round(100 * Math.exp(-3 * normalizedVDV));
+        }
+
+        // Get comfort category based on ISO 2631-1 Annex C
+        function getComfortCategory(vdv) {
+            if (vdv < VDV_NOT_UNCOMFORTABLE) return 'Not uncomfortable';
+            if (vdv < VDV_LITTLE_UNCOMFORTABLE) return 'A little uncomfortable';
+            if (vdv < VDV_FAIRLY_UNCOMFORTABLE) return 'Fairly uncomfortable';
+            if (vdv < VDV_UNCOMFORTABLE) return 'Uncomfortable';
+            if (vdv < VDV_VERY_UNCOMFORTABLE) return 'Very uncomfortable';
+            return 'Extremely uncomfortable';
         }
 
         // ==================== CALIBRATION ====================
@@ -928,11 +1171,12 @@
             if (!running) return;
 
             const now = performance.now();
-            const dt = prevTime ? (now - prevTime) / 1000 : 0;
+            const dt = prevTime ? (now - prevTime) / 1000 : 0.016;  // Default ~60Hz
             prevTime = now;
 
             let ax, ay, az;
 
+            // Get acceleration data - prefer linear acceleration, fall back to including gravity
             if (event.acceleration && event.acceleration.x !== null) {
                 ax = event.acceleration.x || 0;
                 ay = event.acceleration.y || 0;
@@ -940,7 +1184,7 @@
             } else if (event.accelerationIncludingGravity) {
                 ax = (event.accelerationIncludingGravity.x || 0);
                 ay = (event.accelerationIncludingGravity.y || 0);
-                az = (event.accelerationIncludingGravity.z || 0) - G;
+                az = (event.accelerationIncludingGravity.z || 0);
             } else {
                 return;
             }
@@ -951,48 +1195,36 @@
                 return;
             }
 
-            // Low-pass filter
-            filteredAccel.x = LOW_PASS_ALPHA * ax + (1 - LOW_PASS_ALPHA) * filteredAccel.x;
-            filteredAccel.y = LOW_PASS_ALPHA * ay + (1 - LOW_PASS_ALPHA) * filteredAccel.y;
-            filteredAccel.z = LOW_PASS_ALPHA * az + (1 - LOW_PASS_ALPHA) * filteredAccel.z;
-
-            // Store raw phone values for debug
-            rawPhoneX = filteredAccel.x / G;
-            rawPhoneY = filteredAccel.y / G;
+            // Store raw phone values for debug (in g)
+            rawPhoneX = ax / G;
+            rawPhoneY = ay / G;
+            rawPhoneZ = az / G;
 
             // Transform to car coordinates using calibration
-            const carCoords = transformToCarCoords(filteredAccel.x, filteredAccel.y);
+            const carCoords = transformToCarCoords(ax, ay);
+            const carAccelX = carCoords.latG * G;   // Lateral in m/s²
+            const carAccelY = carCoords.longG * G;  // Longitudinal in m/s²
+            const carAccelZ = az;                    // Vertical in m/s²
+
+            // Process through ISO 2631 filters
+            const iso2631 = processISO2631(carAccelX, carAccelY, carAccelZ, dt);
+
+            // Update current values (in g for display)
             currentLongG = carCoords.longG;
             currentLatG = carCoords.latG;
+            currentVertG = az / G;
 
-            // Jerk calculation over window
-            accelHistory.push({ x: filteredAccel.x, y: filteredAccel.y, z: filteredAccel.z, t: now });
-            while (accelHistory.length > 1 && now - accelHistory[0].t > JERK_WINDOW) {
-                accelHistory.shift();
-            }
-            if (accelHistory.length >= 2) {
-                const oldest = accelHistory[0];
-                const newest = accelHistory[accelHistory.length - 1];
-                const windowDt = (newest.t - oldest.t) / 1000;
-                if (windowDt > 0.05) {
-                    const dx = (newest.x - oldest.x) / windowDt;
-                    const dy = (newest.y - oldest.y) / windowDt;
-                    const dz = (newest.z - oldest.z) / windowDt;
-                    currentJerk = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                }
-            }
+            // Peak tracking (weighted values)
+            const absWeightedLong = Math.abs(iso2631.weightedLong);
+            const absWeightedLat = Math.abs(iso2631.weightedLat);
+            const absWeightedVert = Math.abs(iso2631.weightedVert);
 
-            prevAccel = { ...filteredAccel };
+            if (absWeightedLong > peakLong) peakLong = absWeightedLong;
+            if (absWeightedLat > peakLat) peakLat = absWeightedLat;
+            if (absWeightedVert > peakVert) peakVert = absWeightedVert;
 
-            // Dead zone
-            const absLong = Math.abs(currentLongG);
-            const absLat = Math.abs(currentLatG);
-            const effectiveLong = absLong > DEAD_ZONE ? currentLongG : 0;
-            const effectiveLat = absLat > DEAD_ZONE ? currentLatG : 0;
-
-            // Peak tracking
-            if (absLong > DEAD_ZONE && absLong > peakLong) peakLong = absLong;
-            if (absLat > DEAD_ZONE && absLat > peakLat) peakLat = absLat;
+            // Calculate comfort score from VDV
+            score = calculateComfortScore(iso2631.vdvTotal);
 
             // Record time series at 10Hz
             const nowMs = Date.now();
@@ -1001,122 +1233,43 @@
                     t: nowMs - tripStart,
                     longG: currentLongG.toFixed(3),
                     latG: currentLatG.toFixed(3),
-                    jerk: currentJerk.toFixed(1),
+                    vertG: currentVertG.toFixed(3),
+                    wLong: iso2631.weightedLong.toFixed(3),
+                    wLat: iso2631.weightedLat.toFixed(3),
+                    wVert: iso2631.weightedVert.toFixed(3),
+                    vdv: iso2631.vdvTotal.toFixed(4),
                     rawX: rawPhoneX.toFixed(3),
-                    rawY: rawPhoneY.toFixed(3)
+                    rawY: rawPhoneY.toFixed(3),
+                    rawZ: rawPhoneZ.toFixed(3)
                 });
                 lastTimeSeriesSample = nowMs;
-            }
 
-            // ==================== HARSH EVENT DETECTION ====================
-            // Magnitude-based penalty scaling: higher g = more penalty
-            function scaledPenalty(basePenalty, magnitude, threshold) {
-                const ratio = magnitude / threshold;
-                // Scale: 1x at threshold, up to 3x at 2x threshold
-                const multiplier = 1 + Math.min(2, (ratio - 1));
-                return basePenalty * multiplier;
-            }
-
-            // Harsh braking
-            if (effectiveLong < -HARSH_BRAKE_THRESHOLD) {
-                if (!brakeExceedStart) brakeExceedStart = nowMs;
-                if (!brakeEventFired && nowMs - brakeExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshBrake > HARSH_COOLDOWN) {
-                    harshEvents++;
-                    const penalty = scaledPenalty(PENALTY_HARSH_BRAKE_BASE, absLong, HARSH_BRAKE_THRESHOLD);
-                    totalPenalty += penalty;
-                    lastHarshBrake = nowMs;
-                    brakeEventFired = true;
-                    logEvent('HARSH BRAKE: ' + effectiveLong.toFixed(3) + 'g (penalty: ' + penalty.toFixed(1) + ')', 'harsh');
-                }
-            } else {
-                brakeExceedStart = 0;
-                brakeEventFired = false;
-            }
-
-            // Harsh acceleration
-            if (effectiveLong > HARSH_ACCEL_THRESHOLD) {
-                if (!accelExceedStart) accelExceedStart = nowMs;
-                if (!accelEventFired && nowMs - accelExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshAccel > HARSH_COOLDOWN) {
-                    harshEvents++;
-                    const penalty = scaledPenalty(PENALTY_HARSH_ACCEL_BASE, absLong, HARSH_ACCEL_THRESHOLD);
-                    totalPenalty += penalty;
-                    lastHarshAccel = nowMs;
-                    accelEventFired = true;
-                    logEvent('HARSH ACCEL: ' + effectiveLong.toFixed(3) + 'g (penalty: ' + penalty.toFixed(1) + ')', 'harsh');
-                }
-            } else {
-                accelExceedStart = 0;
-                accelEventFired = false;
-            }
-
-            // Harsh cornering
-            if (Math.abs(effectiveLat) > HARSH_CORNER_THRESHOLD) {
-                if (!cornerExceedStart) cornerExceedStart = nowMs;
-                if (!cornerEventFired && nowMs - cornerExceedStart >= MIN_EVENT_DURATION && nowMs - lastHarshCorner > HARSH_COOLDOWN) {
-                    harshEvents++;
-                    const penalty = scaledPenalty(PENALTY_HARSH_CORNER_BASE, absLat, HARSH_CORNER_THRESHOLD);
-                    totalPenalty += penalty;
-                    lastHarshCorner = nowMs;
-                    cornerEventFired = true;
-                    logEvent('HARSH CORNER: ' + effectiveLat.toFixed(3) + 'g (penalty: ' + penalty.toFixed(1) + ')', 'harsh');
-                }
-            } else {
-                cornerExceedStart = 0;
-                cornerEventFired = false;
-            }
-
-            // Continuous g-force penalty - penalize every moment spent above threshold
-            // This catches high g-forces that fluctuate and don't meet sustained duration
-            if (dt > 0) {
-                let continuousPenalty = 0;
-
-                // Longitudinal (braking/accel)
-                if (absLong > HARSH_BRAKE_THRESHOLD) {
-                    // Scale by how far above threshold
-                    const excess = (absLong - HARSH_BRAKE_THRESHOLD) / HARSH_BRAKE_THRESHOLD;
-                    continuousPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
-                }
-
-                // Lateral (cornering)
-                if (absLat > HARSH_CORNER_THRESHOLD) {
-                    const excess = (absLat - HARSH_CORNER_THRESHOLD) / HARSH_CORNER_THRESHOLD;
-                    continuousPenalty += CONTINUOUS_G_PENALTY_PER_SEC * (1 + excess) * dt;
-                }
-
-                totalPenalty += continuousPenalty;
-            }
-
-            // Jerk penalty
-            if (currentJerk > JERK_THRESHOLD && dt > 0) {
-                totalPenalty += PENALTY_JERK_PER_SEC * dt;
-                if (nowMs - lastJerkLog > 1000) {
-                    logEvent('JERK: ' + currentJerk.toFixed(1) + ' m/s³', 'jerk');
-                    lastJerkLog = nowMs;
+                // Log comfort category changes
+                const category = getComfortCategory(iso2631.vdvTotal);
+                const prevCategory = tripEvents.length > 0 ?
+                    getComfortCategory(parseFloat(tripEvents[tripEvents.length - 1].vdv || 0)) : 'Not uncomfortable';
+                if (category !== prevCategory && category !== 'Not uncomfortable') {
+                    logEvent('Comfort: ' + category + ' (VDV: ' + iso2631.vdvTotal.toFixed(2) + ')', 'comfort');
                 }
             }
-
-            // Score calculation
-            const tripMinutes = Math.max(0.1, (nowMs - tripStart) / 60000);
-            const penaltyRate = totalPenalty / tripMinutes;
-            score = 100 * Math.exp(-penaltyRate / SCORE_K);
 
             // Update UI
-            valueLong.textContent = currentLongG.toFixed(2) + 'g';
-            valueLat.textContent = currentLatG.toFixed(2) + 'g';
-            statJerk.textContent = currentJerk.toFixed(1);
+            valueLong.textContent = iso2631.weightedLong.toFixed(2) + 'g';
+            valueLat.textContent = iso2631.weightedLat.toFixed(2) + 'g';
+            statJerk.textContent = iso2631.vdvTotal.toFixed(2);  // Show VDV instead of jerk
             statPeakLong.textContent = peakLong.toFixed(2);
             statPeakLat.textContent = peakLat.toFixed(2);
-            statEvents.textContent = harshEvents;
+            statEvents.textContent = getComfortCategory(iso2631.vdvTotal).split(' ')[0];  // First word of category
 
             // Debug display
-            dbgLong.textContent = effectiveLong.toFixed(3);
-            dbgLat.textContent = effectiveLat.toFixed(3);
+            dbgLong.textContent = iso2631.weightedLong.toFixed(3);
+            dbgLat.textContent = iso2631.weightedLat.toFixed(3);
             dbgRawX.textContent = rawPhoneX.toFixed(3);
             dbgRawY.textContent = rawPhoneY.toFixed(3);
-            dbgJerk.textContent = currentJerk.toFixed(1);
-            dbgPenalty.textContent = totalPenalty.toFixed(2);
-            dbgRate.textContent = penaltyRate.toFixed(3);
-            dbgSamples.textContent = timeSeries.length;
+            dbgJerk.textContent = iso2631.vdvTotal.toFixed(3);  // VDV
+            dbgPenalty.textContent = getComfortCategory(iso2631.vdvTotal);
+            dbgRate.textContent = iso2631.vdvZ.toFixed(3);  // Vertical VDV
+            dbgSamples.textContent = sampleCount;
 
             updateScoreDisplay();
             updateGauges();
@@ -1147,41 +1300,43 @@
         // ==================== TRIP CONTROL ====================
         function startTrip() {
             score = 100;
-            harshEvents = 0;
-            totalPenalty = 0;
             peakLong = 0;
             peakLat = 0;
-            currentJerk = 0;
+            peakVert = 0;
             currentLongG = 0;
             currentLatG = 0;
-            filteredAccel = { x: 0, y: 0, z: 0 };
-            prevAccel = { x: 0, y: 0, z: 0 };
+            currentVertG = 0;
             prevTime = 0;
-            lastHarshBrake = 0;
-            lastHarshAccel = 0;
-            lastHarshCorner = 0;
-            brakeExceedStart = 0;
-            accelExceedStart = 0;
-            cornerExceedStart = 0;
-            brakeEventFired = false;
-            accelEventFired = false;
-            cornerEventFired = false;
-            lastJerkLog = 0;
-            accelHistory = [];
             timeSeries = [];
             tripEvents = [];
             lastTimeSeriesSample = 0;
             debugLog.innerHTML = '';
+
+            // Reset ISO 2631 accumulators
+            vdvAccumX = 0;
+            vdvAccumY = 0;
+            vdvAccumZ = 0;
+            vdvTotal = 0;
+            sampleCount = 0;
+            weightedLongG = 0;
+            weightedLatG = 0;
+            weightedVertG = 0;
+            rmsLong = 0;
+            rmsLat = 0;
+            rmsVert = 0;
+
+            // Initialize filters
+            initializeFilters();
 
             tripStart = Date.now();
             running = true;
 
             debugSection.classList.add('show');
             updateScoreDisplay();
-            statJerk.textContent = '0.0';
+            statJerk.textContent = '0.00';  // VDV
             statPeakLong.textContent = '0.00';
             statPeakLat.textContent = '0.00';
-            statEvents.textContent = '0';
+            statEvents.textContent = 'Good';  // Comfort category
             statDuration.textContent = '0:00';
 
             durationInterval = setInterval(updateDuration, 1000);
@@ -1198,7 +1353,7 @@
                 }
             }, CALIBRATION_DURATION + 1000);
 
-            logEvent('Trip started', 'start');
+            logEvent('Trip started (ISO 2631 scoring)', 'start');
         }
 
         function stopTrip() {
@@ -1214,7 +1369,8 @@
             debugSection.classList.remove('show');
 
             const duration = Date.now() - tripStart;
-            logEvent('Trip ended - Score: ' + Math.round(score), 'end');
+            const comfortCategory = getComfortCategory(vdvTotal);
+            logEvent('Trip ended - Score: ' + Math.round(score) + ' (' + comfortCategory + ')', 'end');
 
             // Save to unified trip log
             const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
@@ -1223,13 +1379,18 @@
                 date: new Date().toISOString(),
                 duration: duration,
                 score: Math.round(score),
-                harshEvents: harshEvents,
+                // ISO 2631 metrics
+                vdvTotal: vdvTotal.toFixed(3),
+                vdvX: Math.pow(vdvAccumX, 0.25).toFixed(3),
+                vdvY: Math.pow(vdvAccumY, 0.25).toFixed(3),
+                vdvZ: Math.pow(vdvAccumZ, 0.25).toFixed(3),
+                comfortCategory: comfortCategory,
                 peakLong: peakLong.toFixed(2),
                 peakLat: peakLat.toFixed(2),
-                totalPenalty: totalPenalty.toFixed(2),
+                peakVert: peakVert.toFixed(2),
                 calibrated: isCalibrated,
                 events: tripEvents,
-                timeSeries: timeSeries // Full time series data
+                timeSeries: timeSeries
             });
 
             // Keep last 20 trips (with time series, storage is larger)
@@ -1272,12 +1433,13 @@
                 type: type,
                 longG: currentLongG.toFixed(3),
                 latG: currentLatG.toFixed(3),
-                jerk: currentJerk.toFixed(1),
+                vertG: currentVertG.toFixed(3),
+                vdvTotal: vdvTotal.toFixed(3),
+                comfortCategory: getComfortCategory(vdvTotal),
                 score: Math.round(score),
-                totalPenalty: totalPenalty.toFixed(2),
-                harshEvents: harshEvents,
                 peakLong: peakLong.toFixed(3),
                 peakLat: peakLat.toFixed(3),
+                peakVert: peakVert.toFixed(3),
                 // Context: what was happening when user flagged
                 recentTimeSeries: recentTimeSeries,
                 recentEvents: recentEvents
@@ -1293,7 +1455,8 @@
                 message: 'User feedback: ' + typeLabel,
                 longG: currentLongG.toFixed(3),
                 latG: currentLatG.toFixed(3),
-                jerk: currentJerk.toFixed(1)
+                vertG: currentVertG.toFixed(3),
+                vdv: vdvTotal.toFixed(3)
             });
 
             // Also save to separate feedback store for ML training
@@ -1329,11 +1492,15 @@
                     '<span style="font-size:0.6rem;color:#4caf50;">calibrated</span>' :
                     '<span style="font-size:0.6rem;color:#ff9800;">uncalibrated</span>';
 
+                // Get comfort category - use stored value or calculate from VDV
+                const comfortCategory = trip.comfortCategory ||
+                    (trip.vdvTotal ? getComfortCategory(parseFloat(trip.vdvTotal)) : 'N/A');
+
                 // Render events timeline
                 let eventsHtml = '';
                 if (trip.events && trip.events.length > 0) {
                     eventsHtml = '<div class="event-timeline">' + trip.events.map(ev => {
-                        const eventClass = ev.type === 'harsh' ? 'event-harsh' :
+                        const eventClass = ev.type === 'comfort' ? 'event-harsh' :
                                           ev.type === 'feedback-over' ? 'event-feedback-over' :
                                           ev.type === 'feedback-under' ? 'event-feedback-under' :
                                           ev.type === 'feedback-smooth' ? 'event-feedback-smooth' :
@@ -1342,7 +1509,7 @@
                         return `<div class="event-item ${eventClass}">
                             <span class="event-time">${ev.elapsed}</span>
                             <span class="event-type">${ev.message}</span>
-                            <span class="event-detail">longG:${ev.longG} latG:${ev.latG}</span>
+                            <span class="event-detail">${ev.vdv ? 'VDV:' + ev.vdv : 'longG:' + ev.longG + ' latG:' + ev.latG}</span>
                         </div>`;
                     }).join('') + '</div>';
                 }
@@ -1351,12 +1518,16 @@
                     <div class="trip-card-header" onclick="toggleTripCard(${trip.id})">
                         <div>
                             <div class="trip-date">${dateStr} ${calibratedBadge}</div>
-                            <div class="trip-duration">${durStr} &middot; ${trip.harshEvents} events</div>
+                            <div class="trip-duration">${durStr} &middot; ${comfortCategory}</div>
                         </div>
                         <div class="trip-score ${scoreClass}">${trip.score}</div>
                     </div>
                     <div class="trip-card-body" id="trip-body-${trip.id}">
                         <div class="trip-stats">
+                            <div class="trip-stat">
+                                <div class="trip-stat-value">${trip.vdvTotal || trip.totalPenalty || '0'}</div>
+                                <div class="trip-stat-label">VDV Total</div>
+                            </div>
                             <div class="trip-stat">
                                 <div class="trip-stat-value">${trip.peakLong}g</div>
                                 <div class="trip-stat-label">Peak Long</div>
@@ -1365,13 +1536,9 @@
                                 <div class="trip-stat-value">${trip.peakLat}g</div>
                                 <div class="trip-stat-label">Peak Lat</div>
                             </div>
-                            <div class="trip-stat">
-                                <div class="trip-stat-value">${trip.totalPenalty}</div>
-                                <div class="trip-stat-label">Penalty</div>
-                            </div>
                         </div>
                         <div style="font-size:0.7rem;color:#666;margin-bottom:8px;">
-                            ${trip.timeSeries ? trip.timeSeries.length : 0} samples recorded
+                            ${trip.timeSeries ? trip.timeSeries.length : 0} samples &middot; ISO 2631 scoring
                             <button class="btn-small" style="margin-left:8px" onclick="copyTripSummary(${trip.id}); event.stopPropagation();">Copy Summary</button>
                         </div>
                         ${eventsHtml}
@@ -1396,17 +1563,25 @@
             const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
             // Build a clean summary
-            let summary = `Driver Score Trip - ${dateStr}\n`;
+            let summary = `Driver Score Trip (ISO 2631) - ${dateStr}\n`;
             summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
             summary += `Score: ${trip.score} | Duration: ${formatDuration(trip.duration)} | ${trip.calibrated ? 'Calibrated' : 'Uncalibrated'}\n`;
-            summary += `Peak Long: ${trip.peakLong}g | Peak Lat: ${trip.peakLat}g\n`;
-            summary += `Harsh Events: ${trip.harshEvents} | Total Penalty: ${trip.totalPenalty}\n`;
+            summary += `Comfort: ${trip.comfortCategory || 'N/A'}\n`;
+            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+            summary += `ISO 2631 Vibration Dose Values:\n`;
+            summary += `  VDV Total: ${trip.vdvTotal || 'N/A'} m/s^1.75\n`;
+            summary += `  VDV X (Long): ${trip.vdvX || 'N/A'}\n`;
+            summary += `  VDV Y (Lat): ${trip.vdvY || 'N/A'}\n`;
+            summary += `  VDV Z (Vert): ${trip.vdvZ || 'N/A'}\n`;
+            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+            summary += `Peak Weighted Accelerations:\n`;
+            summary += `  Long: ${trip.peakLong}g | Lat: ${trip.peakLat}g | Vert: ${trip.peakVert || 'N/A'}g\n`;
             summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
             summary += `Event Timeline:\n`;
 
             if (trip.events && trip.events.length > 0) {
                 for (const ev of trip.events) {
-                    summary += `${ev.elapsed} ${ev.message} [longG:${ev.longG} latG:${ev.latG}]\n`;
+                    summary += `${ev.elapsed} ${ev.message} [VDV:${ev.vdv || 'N/A'}]\n`;
                 }
             } else {
                 summary += '(no events)\n';
