@@ -602,7 +602,7 @@
         window.removeEventListener('devicemotion', onMotion);
         document.removeEventListener('visibilitychange', onVisibility);
         window.removeEventListener('beforeunload', onBeforeUnload);
-        try { await r.recorder.stop(null); } catch (e) { console.error(e); }
+        try { await r.recorder.stop(); } catch (e) { console.error(e); }
         await renderDriveList();
         showScreen('Home');
         openRating(r.id, true);

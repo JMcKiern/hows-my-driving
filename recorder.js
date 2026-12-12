@@ -114,8 +114,8 @@
 
     // Starts a recording. `perfStart` is the performance.now() value the app
     // treats as t=0, so motion timestamps line up with what the scorer saw.
-    async function startRecording(tripId, perfStart, extraMeta) {
-        const meta = Object.assign({
+    async function startRecording(tripId, perfStart) {
+        const meta = {
             id: tripId,
             startedAt: new Date().toISOString(),
             endedAt: null,
@@ -135,7 +135,7 @@
             gpsFixes: 0,
             live: null,
             rating: null
-        }, extraMeta || {});
+        };
 
         let motion = emptyMotion();
         let gps = [];
@@ -257,7 +257,7 @@
                 motion.rz.push(r ? num(r.gamma) : null);
                 meta.motionSamples++;
             },
-            async stop(liveSummary) {
+            async stop() {
                 if (stopped) return meta;
                 mark('stop');
                 stopped = true;
@@ -267,7 +267,6 @@
                 if (watchId !== null) navigator.geolocation.clearWatch(watchId);
                 if (wakeLock) { try { await wakeLock.release(); } catch (e) { /* already released */ } }
                 meta.endedAt = new Date().toISOString();
-                meta.live = liveSummary || null;
                 await flush();
                 return meta;
             }

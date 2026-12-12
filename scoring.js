@@ -1,6 +1,7 @@
-// Driver scoring algorithm, shared by the live app (index.html) and the
-// offline replay tool (tools/replay.js). Keep this file free of DOM access so
-// a recorded drive replays through exactly the code that scored it live.
+// Baseline scoring algorithm (ISO 2631 vibration dose), used by the offline
+// replay tool (tools/replay.js). The app doesn't show a score while drives are
+// being collected; this is the reference any new scoring has to beat. Keep it
+// free of DOM access so it runs in both Node and the browser.
 //
 // Input is one raw motion sample at a time:
 //   { t,             // ms since trip start (performance.now based)
@@ -159,20 +160,16 @@
             }
             if (sumXX + sumYY < 0.1) {
                 rotation = { cos: 1, sin: 0 };
-                return { calibrated: true, angleDeg: 0, message: 'Calibration: low variance, assuming aligned' };
+                return;
             }
             const angle = 0.5 * Math.atan2(2 * sumXY, sumXX - sumYY);
             rotation = { cos: Math.cos(-angle), sin: Math.sin(-angle) };
-            const angleDeg = angle * 180 / Math.PI;
-            return { calibrated: true, angleDeg, message: 'Calibration: rotation ' + angleDeg.toFixed(1) + '°' };
         }
 
         function skipCalibration() {
-            if (!calibrating) return null;
             calibrating = false;
             calibrated = false;
             rotation = { cos: 1, sin: 0 };
-            return { calibrated: false, angleDeg: null, message: 'Calibration skipped - using phone orientation' };
         }
 
         function toCar(phoneX, phoneY) {
@@ -236,9 +233,7 @@
             };
         }
 
-        // Feed one raw sample. Returns null if the sample has no usable data,
-        // otherwise { calibrating, calibration?, ... } where `calibration` is
-        // set on the one sample at which calibration finished or was skipped.
+        // Feed one raw sample. Samples with no acceleration data are ignored.
         function process(s) {
             const dt = prevT === null ? 0.016 : (s.t - prevT) / 1000;
             prevT = s.t;
@@ -250,21 +245,16 @@
             } else if (s.ax !== null && s.ax !== undefined) {
                 ax = s.ax || 0; ay = s.ay || 0; az = s.az || 0; withGravity = false;
             } else {
-                return null;
+                return;
             }
 
-            let calibration;
-            if (calibrating && s.t > CALIBRATION_TIMEOUT) {
-                calibration = skipCalibration();   // then score this sample below
-            }
+            // The first samples (up to 50, within 6 s) estimate the phone's
+            // heading in the car and aren't scored
+            if (calibrating && s.t > CALIBRATION_TIMEOUT) skipCalibration();
             if (calibrating) {
                 calibrationSamples.push({ x: ax, y: ay, z: az });
-                const out = { calibrating: true, progress: Math.min(1, calibrationSamples.length / CALIBRATION_SAMPLES_NEEDED) };
-                if (calibrationSamples.length >= CALIBRATION_SAMPLES_NEEDED) {
-                    out.calibrating = false;
-                    out.calibration = finishCalibration();
-                }
-                return out;
+                if (calibrationSamples.length >= CALIBRATION_SAMPLES_NEEDED) finishCalibration();
+                return;
             }
 
             const car = toCar(ax, ay);
@@ -274,17 +264,6 @@
             peakLat = Math.max(peakLat, Math.abs(iso.weightedLat));
             peakVert = Math.max(peakVert, Math.abs(iso.weightedVert));
             score = calculateComfortScore(iso.vdvTotal);
-
-            return {
-                calibrating: false,
-                calibration,
-                longG: car.longG,
-                latG: car.latG,
-                vertG: az / G,
-                rawX: ax / G, rawY: ay / G, rawZ: az / G,
-                iso,
-                score
-            };
         }
 
         function summary() {
@@ -302,16 +281,7 @@
             };
         }
 
-        return {
-            process,
-            skipCalibration,
-            summary,
-            get calibrating() { return calibrating; },
-            get calibrated() { return calibrated; },
-            get vdvTotal() { return vdvTotal; },
-            get score() { return score; },
-            get sampleCount() { return sampleCount; }
-        };
+        return { process, summary };
     }
 
     // Score a whole recorded drive (columnar motion arrays as stored by the app).
@@ -329,7 +299,7 @@
         return scorer.summary();
     }
 
-    const api = { VERSION, G, createScorer, scoreDrive, calculateComfortScore, getComfortCategory };
+    const api = { VERSION, createScorer, scoreDrive };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.HMDScoring = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
