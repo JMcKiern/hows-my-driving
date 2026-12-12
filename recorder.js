@@ -353,7 +353,8 @@
     async function shareOrDownload(files) {
         if (navigator.canShare && navigator.canShare({ files })) {
             try {
-                await navigator.share({ files, title: 'How\'s my driving – drive data' });
+                // Files only: iOS saves a title as an extra .txt file alongside
+                await navigator.share({ files });
                 return 'shared';
             } catch (e) {
                 if (e.name === 'AbortError') return 'cancelled';
