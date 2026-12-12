@@ -40,15 +40,16 @@ Agreement metrics:
   "device": { "userAgent": "...", "screen": {...}, "motionInterval": 16.7 },
   "gpsStatus": "active",              // or not-requested / unsupported / error:<code>
   "wakeLock": "active",               // or unsupported / denied
-  "live":   { "version": "iso2631-v1", "score": 72, "vdvTotal": ..., ... }, // what the app showed
+  "live": null,                       // score shown in the app; null while no score is shown
   "rating": {                         // null if not rated
     "overall": 7,                     // 1–10, judging the driving
-    "rater": "passenger" | "driver",
     "phone": "mount-solid" | "mount-wobbly" | "hand" | "loose" | "pocket",
-    "road": "town" | "rural" | "motorway" | "mixed",
+    "ratedBy": "Sam",                 // name from settings, or null
     "comment": "free text", "ratedAt": "..."
   },
-  "marks": [ { "t": 812.4, "type": "calibration", ... } ],  // also feedback, page-hidden/visible, wakelock-*, gps-error, stop
+  "marks": [ { "t": 812.4, "type": "rough" } ],  // rough (passenger tap), page-hidden/visible, wakelock-*, gps-error, stop
+  "distanceM": 12400,
+  "routeEndsHiddenM": 300,            // GPS positions this close to the start/end have lat/lon null and "hidden": true
   "motion": {                         // one entry per DeviceMotionEvent, columnar
     "t":  [...],                      // ms since trip start
     "ax": [...], "ay": [...], "az": [...],   // acceleration, gravity removed (m/s², null if unavailable)

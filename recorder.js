@@ -72,6 +72,13 @@
             await store.putTrip(meta);
             return meta;
         },
+        async markSent(tripIds) {
+            const at = new Date().toISOString();
+            for (const id of tripIds) {
+                const meta = await store.getTrip(id);
+                if (meta) { meta.sentAt = at; await store.putTrip(meta); }
+            }
+        },
         async deleteTrip(tripId) {
             const range = IDBKeyRange.bound([tripId, 0], [tripId, Infinity]);
             return tx(['trips', 'chunks'], 'readwrite', t => {
@@ -86,6 +93,13 @@
             });
         }
     };
+
+    function haversine(lat1, lon1, lat2, lon2) {
+        const R = 6371000, rad = Math.PI / 180;
+        const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(a));
+    }
 
     // ---------- Recording ----------
     function emptyMotion() {
@@ -113,6 +127,9 @@
             gpsStatus: 'not-requested',
             wakeLock: 'not-requested',
             marks: [],
+            distanceM: 0,
+            topSpeed: null,
+            sentAt: null,
             chunkCount: 0,
             motionSamples: 0,
             gpsFixes: 0,
@@ -127,6 +144,8 @@
         let flushing = Promise.resolve();
         let watchId = null;
         let wakeLock = null;
+        let lastFix = null;       // latest fix, for the status display
+        let lastGoodFix = null;   // last fix used for distance
 
         const now = () => performance.now() - perfStart;
 
@@ -185,6 +204,22 @@
                 const c = pos.coords;
                 meta.gpsStatus = 'active';
                 meta.gpsFixes++;
+                lastFix = { acc: c.accuracy, speed: c.speed, at: performance.now() };
+                if (c.speed !== null && !Number.isNaN(c.speed) && c.accuracy <= 50) {
+                    meta.topSpeed = Math.max(meta.topSpeed || 0, c.speed);
+                }
+                if (c.accuracy <= 30) {
+                    if (lastGoodFix) {
+                        const d = haversine(lastGoodFix.lat, lastGoodFix.lon, c.latitude, c.longitude);
+                        // Ignore jitter while stationary
+                        if (d > Math.max(5, c.accuracy / 2) || (c.speed || 0) > 2) {
+                            meta.distanceM += d;
+                            lastGoodFix = { lat: c.latitude, lon: c.longitude };
+                        }
+                    } else {
+                        lastGoodFix = { lat: c.latitude, lon: c.longitude };
+                    }
+                }
                 gps.push({
                     t: Math.round(now() * 100) / 100,
                     ts: pos.timestamp,
@@ -204,6 +239,7 @@
         return {
             meta,
             mark,
+            get lastFix() { return lastFix; },
             // Record one DeviceMotionEvent. `t` is ms since perfStart.
             addMotion(event, t) {
                 if (stopped) return;
@@ -244,7 +280,22 @@
         return arr.map(v => (v === null ? null : Math.round(v * f) / f));
     }
 
-    async function buildDriveExport(tripId) {
+    // Blank out positions within `radiusM` of where the route starts and ends
+    // (usually someone's home). Speed, heading and accuracy are kept, so the
+    // data is still usable for scoring.
+    function hideRouteEnds(gps, radiusM) {
+        const fixes = gps.filter(p => p.lat !== null && p.acc !== null && p.acc <= 100);
+        if (fixes.length === 0) return gps;
+        const a = fixes[0], b = fixes[fixes.length - 1];
+        return gps.map(p => {
+            if (p.lat === null) return p;
+            const near = haversine(p.lat, p.lon, a.lat, a.lon) < radiusM || haversine(p.lat, p.lon, b.lat, b.lon) < radiusM;
+            return near ? Object.assign({}, p, { lat: null, lon: null, alt: null, hidden: true }) : p;
+        });
+    }
+
+    async function buildDriveExport(tripId, options) {
+        const opts = Object.assign({ hideRouteEndsM: 0 }, options || {});
         const meta = await store.getTrip(tripId);
         if (!meta) throw new Error('No recording for trip ' + tripId);
         const chunks = (await store.getChunks(tripId)).sort((a, b) => a.seq - b.seq);
@@ -274,8 +325,10 @@
             live: meta.live,
             rating: meta.rating,
             marks: meta.marks,
+            distanceM: Math.round(meta.distanceM || 0),
+            routeEndsHiddenM: opts.hideRouteEndsM || 0,
             motion,
-            gps
+            gps: opts.hideRouteEndsM ? hideRouteEnds(gps, opts.hideRouteEndsM) : gps
         };
     }
 
@@ -305,7 +358,9 @@
                 return 'shared';
             } catch (e) {
                 if (e.name === 'AbortError') return 'cancelled';
-                // fall through to download
+                // Too long since the tap (iOS): the caller should ask for another tap
+                if (e.name === 'NotAllowedError') return 'needs-tap';
+                // otherwise fall through to download
             }
         }
         for (const f of files) {

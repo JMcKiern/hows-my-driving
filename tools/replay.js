@@ -191,9 +191,8 @@ function main() {
             durationMs: drive.durationMs,
             complete: drive.complete,
             rating,
-            rater: drive.rating ? drive.rating.rater : null,
+            ratedBy: drive.rating ? (drive.rating.ratedBy || null) : null,
             phone: drive.rating ? drive.rating.phone : null,
-            road: drive.rating ? drive.rating.road : null,
             comment: drive.rating ? drive.rating.comment : '',
             liveScore: drive.live ? drive.live.score : null,
             liveVersion: drive.live ? drive.live.version : null,
@@ -212,7 +211,7 @@ function main() {
     if (opts.verbose || results.length <= 40) {
         console.log(`\nScoring ${scoring.VERSION}: ${results.length} drive(s)\n`);
         console.log(pad('drive', 22) + pad('set', 8) + lpad('dur', 6) + lpad('rating', 7) + lpad('score', 6) + lpad('live', 6) +
-            lpad('vdvX', 6) + lpad('vdvY', 6) + lpad('vdvZ', 6) + '  ' + pad('phone', 13) + pad('rater', 10) + 'comment');
+            lpad('vdvX', 6) + lpad('vdvY', 6) + lpad('vdvZ', 6) + '  ' + pad('phone', 13) + pad('rated by', 10) + 'comment');
         for (const r of results) {
             const live = r.liveScore === null ? '–' : (r.liveScore === r.score || r.liveVersion !== scoring.VERSION ? String(r.liveScore) : r.liveScore + '!');
             console.log(
@@ -222,7 +221,7 @@ function main() {
                 lpad(r.rating === null ? '–' : r.rating, 7) +
                 lpad(r.score, 6) + lpad(live, 6) +
                 lpad(fmt(r.vdvX), 6) + lpad(fmt(r.vdvY), 6) + lpad(fmt(r.vdvZ), 6) + '  ' +
-                pad(r.phone || '–', 13) + pad(r.rater || '–', 10) +
+                pad(r.phone || '–', 13) + pad(r.ratedBy || '–', 10) +
                 (r.comment || '').replace(/\s+/g, ' ').slice(0, 60)
             );
         }
@@ -246,6 +245,14 @@ function main() {
     if (Object.keys(groups).length > 1) {
         console.log('\nBy phone placement:');
         for (const [k, rs] of Object.entries(groups)) console.log('  ' + pad(k, 14) + fmtMetrics(metrics(rs)));
+    }
+    const byRater = {};
+    for (const r of results) if (r.rating !== null) (byRater[r.ratedBy || 'unnamed'] = byRater[r.ratedBy || 'unnamed'] || []).push(r);
+    if (Object.keys(byRater).length > 1) {
+        console.log('\nBy rater (people use the scale differently; mean rating shows their bias):');
+        for (const [k, rs] of Object.entries(byRater)) {
+            console.log('  ' + pad(k, 14) + 'mean rating ' + fmt(mean(rs.map(r => r.rating)), 1) + '  ' + fmtMetrics(metrics(rs)));
+        }
     }
 
     const run = {

@@ -12,7 +12,7 @@
 (function (root) {
     'use strict';
 
-    const VERSION = 'iso2631-v1';
+    const VERSION = 'iso2631-v2';
     const G = 9.81;
 
     const MADGWICK_BETA = 0.1;
@@ -56,7 +56,10 @@
     }
 
     // Accelerometer-only Madgwick step (no gyro): estimates gravity direction.
-    function madgwickUpdateAccelOnly(q, ax, ay, az, beta) {
+    // `step` is beta * dt (radians). v1 passed beta alone, so every sample
+    // moved the estimate 0.1 rad and "down" jittered by ~6°, leaking about
+    // 1 m/s² of gravity into the horizontal axes.
+    function madgwickUpdateAccelOnly(q, ax, ay, az, step) {
         let norm = Math.sqrt(ax * ax + ay * ay + az * az);
         if (norm === 0) return q;
         ax /= norm; ay /= norm; az /= norm;
@@ -81,10 +84,10 @@
         if (norm > 0) { gw /= norm; gx /= norm; gy /= norm; gz /= norm; }
 
         return normalizeQuaternion({
-            w: q.w - beta * gw,
-            x: q.x - beta * gx,
-            y: q.y - beta * gy,
-            z: q.z - beta * gz
+            w: q.w - step * gw,
+            x: q.x - step * gx,
+            y: q.y - step * gy,
+            z: q.z - step * gz
         });
     }
 
@@ -179,12 +182,36 @@
             return { longG: carY / G, latG: carX / G };
         }
 
-        function processISO2631(ax, ay, az, dt) {
-            orientation = madgwickUpdateAccelOnly(orientation, ax, ay, az, MADGWICK_BETA);
-            const world = rotateVectorByQuaternion({ x: ax, y: ay, z: az }, orientation);
-            const hpX = highPass(world.x, 'x');
-            const hpY = highPass(world.y, 'y');
-            const hpZ = highPass(world.z - G, 'z');
+        // `withGravity`: the input includes gravity, so the orientation filter
+        // can find "down" and gravity is subtracted after rotating to the
+        // world frame. Without gravity there is nothing to orient by, so the
+        // (already gravity-free) input is used as-is.
+        // v1 fed gravity-free acceleration into the orientation filter and then
+        // subtracted gravity again, which produced a 1 g step on the first
+        // sample: a phone lying still scored ~31.
+        function processISO2631(ax, ay, az, dt, withGravity) {
+            let lin;
+            if (withGravity) {
+                if (sampleCount === 0) {
+                    // Start the filter already aligned with gravity instead of
+                    // converging from "flat" over the first seconds of the drive
+                    for (const step of [0.1, 0.01, 0.001, 0.0001]) {
+                        for (let i = 0; i < 100; i++) orientation = madgwickUpdateAccelOnly(orientation, ax, ay, az, step);
+                    }
+                }
+                orientation = madgwickUpdateAccelOnly(orientation, ax, ay, az, MADGWICK_BETA * dt);
+                const world = rotateVectorByQuaternion({ x: ax, y: ay, z: az }, orientation);
+                lin = { x: world.x, y: world.y, z: world.z - G };
+            } else {
+                lin = { x: ax, y: ay, z: az };
+            }
+            if (sampleCount === 0) {
+                // Avoid a start-up step through the high-pass filter
+                hp.prevIn.x = lin.x; hp.prevIn.y = lin.y; hp.prevIn.z = lin.z;
+            }
+            const hpX = highPass(lin.x, 'x');
+            const hpY = highPass(lin.y, 'y');
+            const hpZ = highPass(lin.z, 'z');
 
             const wLong = biquadFilter(hpY, WD_COEFFS, wdY);
             const wLat = biquadFilter(hpX, WD_COEFFS, wdX);
@@ -216,11 +243,12 @@
             const dt = prevT === null ? 0.016 : (s.t - prevT) / 1000;
             prevT = s.t;
 
-            let ax, ay, az;
-            if (s.ax !== null && s.ax !== undefined) {
-                ax = s.ax || 0; ay = s.ay || 0; az = s.az || 0;
-            } else if (s.gx !== null && s.gx !== undefined) {
-                ax = s.gx || 0; ay = s.gy || 0; az = s.gz || 0;
+            // Prefer acceleration including gravity: the orientation filter needs it
+            let ax, ay, az, withGravity;
+            if (s.gx !== null && s.gx !== undefined) {
+                ax = s.gx || 0; ay = s.gy || 0; az = s.gz || 0; withGravity = true;
+            } else if (s.ax !== null && s.ax !== undefined) {
+                ax = s.ax || 0; ay = s.ay || 0; az = s.az || 0; withGravity = false;
             } else {
                 return null;
             }
@@ -240,7 +268,7 @@
             }
 
             const car = toCar(ax, ay);
-            const iso = processISO2631(car.latG * G, car.longG * G, az, dt);
+            const iso = processISO2631(car.latG * G, car.longG * G, az, dt, withGravity);
 
             peakLong = Math.max(peakLong, Math.abs(iso.weightedLong));
             peakLat = Math.max(peakLat, Math.abs(iso.weightedLat));
