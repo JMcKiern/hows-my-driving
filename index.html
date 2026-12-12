@@ -504,14 +504,14 @@
     }
 
     async function startDrive() {
-        // Must come first: iOS only shows the permission prompt during the tap
-        const ok = await requestMotionPermission();
-        if (!ok) {
-            alert('Motion sensor access was denied. Allow it in your browser settings and try again.');
-            return;
-        }
+        if (rec) return;
         const perfStart = performance.now();
         const id = Date.now();
+        // iOS only shows permission prompts during the tap itself, so ask for
+        // motion and location together before awaiting anything. (Previously
+        // location was asked after the motion prompt and got refused silently.)
+        const motionAllowed = requestMotionPermission();
+        const recording = HMDRecorder.startRecording(id, perfStart);
         rec = {
             id, perfStart, startedMs: id,
             eventsThisSecond: 0, hz: 0, steadyRms: null,
@@ -526,14 +526,18 @@
         $('recChips').innerHTML = '';
         showScreen('Recording');
 
-        try {
-            rec.recorder = await HMDRecorder.startRecording(id, perfStart);
-        } catch (e) {
+        let recorder = null, error = null;
+        try { recorder = await recording; } catch (e) { error = e; }
+        const ok = await motionAllowed;
+        if (!ok || error) {
+            if (recorder) { try { await recorder.stop(); await store.deleteTrip(id); } catch (e) { /* ignore */ } }
             rec = null;
             showScreen('Home');
-            alert('Could not start recording: ' + e.message);
+            alert(!ok ? 'Motion sensor access was denied. Allow it in your browser settings and try again.'
+                      : 'Could not start recording: ' + error.message);
             return;
         }
+        rec.recorder = recorder;
         window.addEventListener('devicemotion', onMotion);
         document.addEventListener('visibilitychange', onVisibility);
         window.addEventListener('beforeunload', onBeforeUnload);
