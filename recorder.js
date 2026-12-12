@@ -192,7 +192,9 @@
 
         function onPageHide() { flush(); }
 
-        await store.putTrip(meta);
+        // Everything up to the first await runs inside the user's tap. iOS
+        // only shows the location prompt (and grants the wake lock) during a
+        // tap, so ask for both before doing anything asynchronous.
         const flushTimer = setInterval(flush, FLUSH_INTERVAL_MS);
         document.addEventListener('visibilitychange', onVisibility);
         window.addEventListener('pagehide', onPageHide);
@@ -234,6 +236,17 @@
             }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
         } else {
             meta.gpsStatus = 'unsupported';
+        }
+
+        try {
+            await store.putTrip(meta);
+        } catch (e) {
+            clearInterval(flushTimer);
+            document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('pagehide', onPageHide);
+            if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+            if (wakeLock) wakeLock.release().catch(() => {});
+            throw e;
         }
 
         return {
@@ -353,7 +366,8 @@
     async function shareOrDownload(files) {
         if (navigator.canShare && navigator.canShare({ files })) {
             try {
-                await navigator.share({ files, title: 'How\'s my driving – drive data' });
+                // Files only: iOS saves a title as an extra .txt file alongside
+                await navigator.share({ files });
                 return 'shared';
             } catch (e) {
                 if (e.name === 'AbortError') return 'cancelled';

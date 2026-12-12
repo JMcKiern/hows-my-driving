@@ -17,7 +17,6 @@
             --record: #ff4d5e;
             --ok: #3ecf8e;
             --warn: #f5b942;
-            --rough: #ff9f43;
             --radius: 14px;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -128,14 +127,6 @@
         .steady-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 8px; }
         .steady-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
         .steady-fill { height: 100%; width: 0%; background: var(--ok); border-radius: 4px; transition: width 0.3s, background 0.3s; }
-        .rough-btn {
-            width: 100%; min-height: 120px; border-radius: 18px; margin-top: 4px;
-            background: rgba(255, 159, 67, 0.12); border: 2px solid var(--rough); color: var(--rough);
-            font-size: 1.4rem; font-weight: 700;
-            transition: background 0.15s, transform 0.1s;
-        }
-        .rough-btn small { display: block; font-size: 0.8rem; font-weight: 500; opacity: 0.85; margin-top: 4px; }
-        .rough-btn.flash { background: rgba(255, 159, 67, 0.4); transform: scale(0.98); }
         .stop-btn {
             width: 100%; min-height: 56px; margin-top: 14px; border-radius: 14px;
             background: var(--surface); border: 1px solid var(--border); font-weight: 700; font-size: 1.05rem;
@@ -165,6 +156,7 @@
         .q-ok .q-icon { color: var(--ok); }
         .q-warn .q-icon { color: var(--warn); }
         .q-bad .q-icon { color: var(--record); }
+        .detail-top { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -16px; padding: 0 16px; border-bottom: 1px solid var(--border); }
         .detail-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
 
         /* ---------- sheets (rating, settings, intro) ---------- */
@@ -233,6 +225,10 @@
 
     <section class="hero">
         <div class="chips" id="homeChips"></div>
+        <div class="banner" id="locationNotice" hidden style="margin-top:14px; text-align:left">
+            <div id="locationNoticeText"></div>
+        </div>
+        <button class="btn btn-sm" id="btnCheckLocation" hidden style="margin-top:12px">Check location</button>
         <button class="start-btn" id="btnStart" aria-label="Start recording">
             <div><div class="dot"></div><div class="label">Start</div></div>
         </button>
@@ -257,31 +253,33 @@
     </div>
     <div class="chips" id="recChips"></div>
     <p class="banner" id="gapBanner" hidden style="margin-top:14px"></p>
+    <p class="banner" id="gpsBanner" hidden style="margin-top:14px"></p>
 
     <div class="card steady">
         <div class="steady-row"><span>Phone steadiness</span><span id="steadyLabel" class="muted">–</span></div>
         <div class="steady-bar"><div class="steady-fill" id="steadyFill"></div></div>
     </div>
 
-    <button class="rough-btn" id="btnRough">Rough moment<small id="roughCount">Passengers: tap when something feels harsh</small></button>
+    <p class="hint" style="text-align:center; margin-bottom:6px">Nothing to do until you arrive. Drivers: don't touch the phone.</p>
     <button class="stop-btn" id="btnStop">Stop</button>
 </main>
 
 <!-- ==================== DRIVE DETAIL ==================== -->
 <main id="screenDetail" class="wrap" hidden>
-    <button class="back" id="btnBack">‹ Drives</button>
+    <div class="detail-top"><button class="back" id="btnBack">‹ All drives</button></div>
     <div class="detail-title" id="detailTitle"></div>
     <div class="muted" id="detailSub"></div>
     <div id="detailRating"></div>
     <div class="stats" id="detailStats"></div>
     <div class="card chart-card" id="detailChartCard">
         <canvas id="detailChart"></canvas>
-        <div class="chart-legend"><span><i style="background:var(--accent)"></i>Speed (km/h)</span><span><i style="background:var(--rough)"></i>Rough moment</span></div>
+        <div class="chart-legend"><span><i style="background:var(--accent)"></i>Speed (km/h)</span></div>
     </div>
     <ul class="card quality" id="detailQuality"></ul>
     <div class="detail-actions">
         <button class="btn btn-primary btn-block" id="btnDetailSend">Send drive</button>
-        <button class="btn btn-danger btn-block" id="btnDetailDelete">Delete drive</button>
+        <button class="btn btn-block" id="btnDetailDone">Done</button>
+        <button class="btn btn-danger btn-block" id="btnDetailDelete" style="margin-top:14px">Delete drive</button>
     </div>
 </main>
 
@@ -358,7 +356,7 @@
         <ol class="steps">
             <li><b>Put the phone in a holder</b> if you can, at any angle. In a hand or on a seat is fine too; just say so afterwards.</li>
             <li><b>Press Start and leave this page on screen</b> for the whole drive. If the screen locks or you switch apps, recording pauses.</li>
-            <li><b>Passengers:</b> tap <i>Rough moment</i> whenever something feels harsh. <b>Drivers:</b> don't touch the phone.</li>
+            <li><b>Drivers: don't touch the phone</b> while driving. There's nothing to press until you arrive.</li>
             <li><b>Afterwards, rate the drive</b> from 1 to 10 and send it.</li>
         </ol>
         <div class="card privacy">
@@ -417,6 +415,10 @@
     function esc(s) {
         return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+    const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const LOCATION_HELP = IS_IOS
+        ? 'Location is blocked, so there\'s no speed or distance. To fix it on iPhone: Settings › Privacy & Security › Location Services › Safari Websites › "While Using the App". Then in Safari tap the "aA" button › Website Settings › Location › Allow. Then tap Check location on the home screen.'
+        : 'Location is blocked for this site, so there\'s no speed or distance. Allow location in your browser\'s site settings, then tap Check location on the home screen.';
     const PHONE_LABELS = { 'mount-solid': 'Solid mount', 'mount-wobbly': 'Wobbly mount', hand: 'In a hand', loose: 'Loose', pocket: 'Pocket or bag' };
 
     let toastTimer = null;
@@ -462,8 +464,8 @@
     function steadinessLevel(rms) {
         if (rms === null) return { label: 'No gyroscope', cls: '', pct: 0 };
         if (rms < STEADY_OK) return { label: 'Steady', cls: 'ok', pct: 100 - rms / STEADY_WOBBLY * 60 };
-        if (rms < STEADY_WOBBLY) return { label: 'A bit wobbly', cls: 'warn', pct: 100 - rms / STEADY_WOBBLY * 60 };
-        return { label: 'Moving a lot', cls: 'bad', pct: Math.max(6, 40 - (rms - STEADY_WOBBLY)) };
+        if (rms < STEADY_WOBBLY) return { label: 'Some movement', cls: 'warn', pct: 100 - rms / STEADY_WOBBLY * 60 };
+        return { label: 'Lots of movement', cls: 'bad', pct: Math.max(6, 40 - (rms - STEADY_WOBBLY)) };
     }
 
     // ==================== RECORDING ====================
@@ -502,36 +504,40 @@
     }
 
     async function startDrive() {
-        // Must come first: iOS only shows the permission prompt during the tap
-        const ok = await requestMotionPermission();
-        if (!ok) {
-            alert('Motion sensor access was denied. Allow it in your browser settings and try again.');
-            return;
-        }
+        if (rec) return;
         const perfStart = performance.now();
         const id = Date.now();
+        // iOS only shows permission prompts during the tap itself, so ask for
+        // motion and location together before awaiting anything. (Previously
+        // location was asked after the motion prompt and got refused silently.)
+        const motionAllowed = requestMotionPermission();
+        const recording = HMDRecorder.startRecording(id, perfStart);
         rec = {
             id, perfStart, startedMs: id,
             eventsThisSecond: 0, hz: 0, steadyRms: null,
             steadiness: createSteadiness(),
-            rough: 0, missingMs: 0, hiddenAt: null,
+            missingMs: 0, hiddenAt: null,
             recorder: null, timer: null, stopArmed: null
         };
         $('gapBanner').hidden = true;
-        $('roughCount').textContent = 'Passengers: tap when something feels harsh';
+        $('gpsBanner').hidden = true;
         $('btnStop').textContent = 'Stop';
         $('btnStop').classList.remove('confirm');
         $('recChips').innerHTML = '';
         showScreen('Recording');
 
-        try {
-            rec.recorder = await HMDRecorder.startRecording(id, perfStart);
-        } catch (e) {
+        let recorder = null, error = null;
+        try { recorder = await recording; } catch (e) { error = e; }
+        const ok = await motionAllowed;
+        if (!ok || error) {
+            if (recorder) { try { await recorder.stop(); await store.deleteTrip(id); } catch (e) { /* ignore */ } }
             rec = null;
             showScreen('Home');
-            alert('Could not start recording: ' + e.message);
+            alert(!ok ? 'Motion sensor access was denied. Allow it in your browser settings and try again.'
+                      : 'Could not start recording: ' + error.message);
             return;
         }
+        rec.recorder = recorder;
         window.addEventListener('devicemotion', onMotion);
         document.addEventListener('visibilitychange', onVisibility);
         window.addEventListener('beforeunload', onBeforeUnload);
@@ -553,8 +559,14 @@
 
         const chips = [];
         chips.push(rec.hz >= 30 ? chip('Motion ' + rec.hz + ' Hz', 'ok') : rec.hz > 0 ? chip('Motion ' + rec.hz + ' Hz', 'warn') : chip('No motion data', 'bad'));
+        if (meta.gpsStatus === 'active' && localStorage.getItem('hmd.location') !== 'ok') localStorage.setItem('hmd.location', 'ok');
+        if (meta.gpsStatus === 'error:1' && localStorage.getItem('hmd.location') !== 'blocked') localStorage.setItem('hmd.location', 'blocked');
         if (meta.gpsStatus === 'active' && fresh) chips.push(chip('GPS ±' + Math.round(fix.acc) + ' m', fix.acc <= 30 ? 'ok' : 'warn'));
-        else if (String(meta.gpsStatus).startsWith('error') || meta.gpsStatus === 'unsupported') chips.push(chip('GPS off', 'bad'));
+        else if (meta.gpsStatus === 'error:1') {
+            chips.push(chip('Location blocked', 'bad'));
+            if ($('gpsBanner').hidden) { $('gpsBanner').textContent = LOCATION_HELP; $('gpsBanner').hidden = false; }
+        }
+        else if (String(meta.gpsStatus).startsWith('error') || meta.gpsStatus === 'unsupported') chips.push(chip('GPS no signal', 'bad'));
         else chips.push(chip('GPS searching…', 'warn'));
         chips.push(meta.wakeLock === 'active' ? chip('Screen stays on', 'ok') : chip('Screen may lock', 'warn'));
         $('recChips').innerHTML = chips.join('');
@@ -564,17 +576,6 @@
         $('steadyFill').style.width = lvl.pct + '%';
         $('steadyFill').style.background = lvl.cls === 'ok' ? 'var(--ok)' : lvl.cls === 'warn' ? 'var(--warn)' : 'var(--record)';
     }
-
-    $('btnRough').addEventListener('click', () => {
-        if (!rec || !rec.recorder) return;
-        rec.rough++;
-        rec.recorder.mark('rough');
-        $('roughCount').textContent = rec.rough + (rec.rough === 1 ? ' moment' : ' moments') + ' marked';
-        const b = $('btnRough');
-        b.classList.add('flash');
-        setTimeout(() => b.classList.remove('flash'), 180);
-        if (navigator.vibrate) navigator.vibrate(30);
-    });
 
     // Two taps to stop, so a stray tap doesn't end the drive
     $('btnStop').addEventListener('click', () => {
@@ -604,13 +605,13 @@
         window.removeEventListener('beforeunload', onBeforeUnload);
         try { await r.recorder.stop(); } catch (e) { console.error(e); }
         await renderDriveList();
+        renderLocationStatus();
         showScreen('Home');
-        openRating(r.id, true);
+        openRating(r.id);
     }
 
     // ==================== RATING ====================
     let ratingId = null;
-    let ratingThenDetail = false;
     const choice = {};
 
     function setChoice(group, value) {
@@ -630,9 +631,8 @@
         });
     });
 
-    async function openRating(id, thenDetail) {
+    async function openRating(id) {
         ratingId = id;
-        ratingThenDetail = !!thenDetail;
         const meta = await store.getTrip(id);
         const r = (meta && meta.rating) || {};
         for (const k of Object.keys(choice)) delete choice[k];
@@ -648,9 +648,7 @@
 
     $('btnRateLater').addEventListener('click', () => {
         $('sheetRating').hidden = true;
-        const id = ratingId;
         ratingId = null;
-        if (ratingThenDetail) openDetail(id);
     });
 
     $('btnRateSave').addEventListener('click', async () => {
@@ -672,7 +670,8 @@
         const id = ratingId;
         ratingId = null;
         await renderDriveList();
-        if (ratingThenDetail || !$('screenDetail').hidden) openDetail(id);
+        if (!$('screenDetail').hidden) openDetail(id);
+        else toast('Rating saved. Send it from the list when you\'re ready.');
     });
 
     // ==================== DRIVE LIST ====================
@@ -716,7 +715,7 @@
         const card = e.target.closest('.drive');
         if (!card) return;
         const id = Number(card.dataset.id);
-        if (card.dataset.rated === '0') openRating(id, true);
+        if (card.dataset.rated === '0') openRating(id);
         else openDetail(id);
     });
 
@@ -807,8 +806,7 @@
         const accs = drive.gps.map(p => p.acc).filter(a => a !== null).sort((a, b) => a - b);
         const medianAcc = accs.length ? accs[Math.floor(accs.length / 2)] : null;
         const topSpeed = speeds.reduce((m, p) => Math.max(m, p.speed), 0);
-        const rough = drive.marks.filter(m => m.type === 'rough');
-        return { n, durS, missingMs, hz, hasGyro, steadyFrac, speeds, medianAcc, topSpeed, rough };
+        return { n, durS, missingMs, hz, hasGyro, steadyFrac, speeds, medianAcc, topSpeed };
     }
 
     function qualityItems(drive, a) {
@@ -820,7 +818,7 @@
         if (a.n > 0) add(a.hasGyro ? 'ok' : 'warn', a.hasGyro ? 'Gyroscope recorded' : 'No gyroscope on this phone');
         if (a.missingMs > 0) add('warn', fmtDuration(a.missingMs) + ' missing (screen off or another app open)');
         else if (a.n > 0) add('ok', 'No gaps');
-        if (drive.gps.length === 0) add('warn', 'No GPS (permission denied or no signal)');
+        if (drive.gps.length === 0) add('warn', drive.gpsStatus === 'error:1' ? 'No GPS: location was blocked (see the home screen for how to allow it)' : 'No GPS signal');
         else add(a.medianAcc !== null && a.medianAcc <= 30 ? 'ok' : 'warn', 'GPS: ' + drive.gps.length + ' fixes, typically ±' + Math.round(a.medianAcc) + ' m');
         if (a.steadyFrac !== null) {
             const pct = Math.round(a.steadyFrac * 100);
@@ -857,12 +855,6 @@
         ctx.textAlign = 'left'; ctx.fillText('0:00', padL, h - 4);
         ctx.textAlign = 'right'; ctx.fillText(fmtDuration(total), w - 2, h - 4);
 
-        ctx.strokeStyle = color('--rough');
-        ctx.lineWidth = 2;
-        for (const m of a.rough) {
-            ctx.beginPath(); ctx.moveTo(x(m.t), padT); ctx.lineTo(x(m.t), h - padB); ctx.stroke();
-        }
-
         ctx.strokeStyle = color('--accent');
         ctx.lineWidth = 2;
         ctx.lineJoin = 'round';
@@ -896,14 +888,14 @@
                 </div>
                 <button class="btn btn-sm" id="btnEditRating">Edit</button>
             </div>` : `<div style="margin-top:14px"><button class="btn btn-primary btn-block" id="btnEditRating">Rate this drive</button></div>`;
-        $('btnEditRating').addEventListener('click', () => openRating(id, false));
+        $('btnEditRating').addEventListener('click', () => openRating(id));
 
         const dist = meta.distanceM || 0;
         const avg = dur > 0 && dist > 0 ? Math.round(dist / (dur / 1000) * 3.6) : null;
         const stats = [
             [fmtDuration(dur), 'Duration'],
             [dist ? fmtKm(dist) + ' km' : '–', 'Distance'],
-            [a.rough.length, 'Rough taps'],
+            [a.steadyFrac !== null ? Math.round(a.steadyFrac * 100) + '%' : '–', 'Steady'],
             [avg !== null ? avg : '–', 'Avg km/h'],
             [a.topSpeed ? Math.round(a.topSpeed * 3.6) : '–', 'Top km/h'],
             [Math.round(a.hz) || '–', 'Readings/s']
@@ -920,7 +912,9 @@
         if (a.speeds.length >= 2) drawSpeedChart($('detailChart'), drive, a);
     }
 
-    $('btnBack').addEventListener('click', () => { detailId = null; showScreen('Home'); });
+    const leaveDetail = () => { detailId = null; showScreen('Home'); };
+    $('btnBack').addEventListener('click', leaveDetail);
+    $('btnDetailDone').addEventListener('click', leaveDetail);
     $('btnDetailSend').addEventListener('click', async e => {
         if (e.defaultPrevented || detailId === null) return;
         const meta = await store.getTrip(detailId);
@@ -940,11 +934,63 @@
         const hasMotion = typeof DeviceMotionEvent !== 'undefined';
         $('homeChips').innerHTML = [
             hasMotion ? chip('Motion sensors', 'ok') : chip('No motion sensors', 'bad'),
-            'geolocation' in navigator ? chip('GPS', 'ok') : chip('No GPS', 'warn'),
+            'geolocation' in navigator ? '<span class="chip" id="gpsChip">GPS</span>' : chip('No GPS', 'warn'),
             'wakeLock' in navigator ? chip('Keeps screen on', 'ok') : chip('Keep the screen on yourself', 'warn')
         ].join('');
         $('sensorNotice').hidden = hasMotion && window.isSecureContext;
+        checkLocationPermission();
     }
+
+    // ==================== LOCATION STATUS ====================
+    // Browsers often can't say in advance whether location will work: with
+    // location switched off for Safari websites, iOS still reports "prompt"
+    // and then refuses instantly. So remember what actually happened last
+    // time, and only show green once location has really worked.
+    let locationPerm = null;   // 'granted' | 'denied' | 'prompt' | null (unknown)
+
+    function setLocationOutcome(outcome) {   // 'ok' | 'blocked'
+        localStorage.setItem('hmd.location', outcome);
+        renderLocationStatus();
+    }
+
+    function renderLocationStatus() {
+        const c = $('gpsChip');
+        if (!c) return;
+        const last = localStorage.getItem('hmd.location');
+        const blocked = locationPerm === 'denied' || (locationPerm !== 'granted' && last === 'blocked');
+        const ok = !blocked && (locationPerm === 'granted' || last === 'ok');
+        c.className = 'chip ' + (blocked ? 'bad' : ok ? 'ok' : '');
+        c.textContent = blocked ? 'Location blocked' : ok ? 'GPS' : 'GPS: not checked yet';
+        $('locationNoticeText').textContent = LOCATION_HELP;
+        $('locationNotice').hidden = !blocked;
+        $('btnCheckLocation').hidden = ok;
+    }
+
+    async function checkLocationPermission() {
+        renderLocationStatus();
+        if (!navigator.permissions || !navigator.permissions.query) return;
+        try {
+            const st = await navigator.permissions.query({ name: 'geolocation' });
+            const update = () => { locationPerm = st.state; renderLocationStatus(); };
+            update();
+            st.onchange = update;
+        } catch (e) { /* not supported for geolocation in this browser */ }
+    }
+
+    $('btnCheckLocation').addEventListener('click', () => {
+        const b = $('btnCheckLocation');
+        b.disabled = true;
+        b.textContent = 'Checking…';
+        navigator.geolocation.getCurrentPosition(() => {
+            b.disabled = false; b.textContent = 'Check location';
+            setLocationOutcome('ok');
+            toast('Location works');
+        }, err => {
+            b.disabled = false; b.textContent = 'Check location';
+            if (err.code === 1) { setLocationOutcome('blocked'); toast('Location is still blocked'); }
+            else { setLocationOutcome('ok'); toast('Location allowed, but no signal here yet'); }
+        }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 });
+    });
 
     $('btnStart').addEventListener('click', startDrive);
 
