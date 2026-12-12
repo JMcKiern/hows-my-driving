@@ -36,11 +36,11 @@ Agreement metrics:
   "id": 1765530000000,                // trip start, epoch ms
   "startedAt": "...", "endedAt": "...", // ISO; endedAt null if the page died mid-trip
   "complete": true,
+  "appVersion": "8c10566",            // commit the app was deployed from; "dev" if run locally, "unknown" in older files
   "durationMs": 1534000,
   "device": { "userAgent": "...", "screen": {...}, "motionInterval": 16.7 },
   "gpsStatus": "active",              // or not-requested / unsupported / error:<code>
   "wakeLock": "active",               // or unsupported / denied
-  "live": null,                       // score shown in the app; null while no score is shown
   "rating": {                         // null if not rated
     "overall": 7,                     // 1–10, judging the driving
     "phone": "mount-solid" | "mount-wobbly" | "hand" | "loose" | "pocket",

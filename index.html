@@ -344,6 +344,7 @@
                 <button class="btn btn-sm btn-danger" id="btnDeleteAll">Delete all drives</button>
             </div>
         </div>
+        <p class="muted" id="appVersion" style="font-size:0.75rem; text-align:center; margin-top:18px"></p>
     </div>
 </div>
 
@@ -371,8 +372,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<!-- Bump ?v= whenever recorder.js changes, so a cached copy is never paired with a newer page -->
-<script src="recorder.js?v=2026-12-12"></script>
+<!-- The deploy workflow stamps the commit hash in, so a cached recorder.js is never paired with a newer page -->
+<script src="recorder.js?v=__APP_VERSION__"></script>
 <script>
 (function () {
     'use strict';
@@ -1045,6 +1046,7 @@
     });
 
     // ==================== INIT ====================
+    $('appVersion').textContent = 'App version ' + HMDRecorder.APP_VERSION;
     renderHomeChips();
     renderDriveList();
     if (!settings.introSeen) openIntro();

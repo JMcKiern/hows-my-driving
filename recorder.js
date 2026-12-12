@@ -6,6 +6,8 @@
 
     const FORMAT = 'hows-my-driving/drive';
     const FORMAT_VERSION = 1;
+    // Replaced with the commit hash by the deploy workflow (.github/workflows/pages.yml)
+    const APP_VERSION = '__APP_VERSION__'.startsWith('__') ? 'dev' : '__APP_VERSION__';
     const DB_NAME = 'hows-my-driving';
     const DB_VERSION = 1;
     const FLUSH_INTERVAL_MS = 10000;
@@ -119,6 +121,7 @@
             id: tripId,
             startedAt: new Date().toISOString(),
             endedAt: null,
+            appVersion: APP_VERSION,
             device: {
                 userAgent: navigator.userAgent,
                 screen: { w: screen.width, h: screen.height },
@@ -133,7 +136,6 @@
             chunkCount: 0,
             motionSamples: 0,
             gpsFixes: 0,
-            live: null,
             rating: null
         };
 
@@ -330,11 +332,11 @@
             startedAt: meta.startedAt,
             endedAt: meta.endedAt,
             complete: !!meta.endedAt,
+            appVersion: meta.appVersion || 'unknown',
             durationMs: motion.t.length ? motion.t[motion.t.length - 1] : 0,
             device: meta.device,
             gpsStatus: meta.gpsStatus,
             wakeLock: meta.wakeLock,
-            live: meta.live,
             rating: meta.rating,
             marks: meta.marks,
             distanceM: Math.round(meta.distanceM || 0),
@@ -389,5 +391,5 @@
         return 'downloaded';
     }
 
-    root.HMDRecorder = { FORMAT, FORMAT_VERSION, store, startRecording, buildDriveExport, driveToFile, shareOrDownload };
+    root.HMDRecorder = { FORMAT, FORMAT_VERSION, APP_VERSION, store, startRecording, buildDriveExport, driveToFile, shareOrDownload };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

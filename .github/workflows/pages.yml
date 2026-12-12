@@ -1,0 +1,44 @@
+# Publishes the app to GitHub Pages with the commit hash stamped in, so each
+# drive file records which version recorded it and browsers never pair a
+# cached recorder.js with a newer page.
+#
+# Needs Settings › Pages › Build and deployment › Source: "GitHub Actions".
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site with version stamped in
+        run: |
+          version="${GITHUB_SHA::7}"
+          mkdir _site
+          cp index.html recorder.js _site/
+          sed -i "s/__APP_VERSION__/${version}/g" _site/index.html _site/recorder.js
+          if grep -q "__APP_VERSION__" _site/*; then echo "Version placeholder left unstamped" >&2; exit 1; fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
