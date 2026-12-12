@@ -2,1640 +2,1008 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Driver Score</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0e1117">
+    <title>How's my driving</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            --bg: #0e1117;
+            --surface: #171b26;
+            --surface-2: #1f2433;
+            --border: #2a3142;
+            --text: #e8eaf0;
+            --muted: #8b93a7;
+            --accent: #4f8cff;
+            --record: #ff4d5e;
+            --ok: #3ecf8e;
+            --warn: #f5b942;
+            --rough: #ff9f43;
+            --radius: 14px;
         }
-
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { background: var(--bg); }
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #1a1a2e;
-            color: #eee;
+            color: var(--text);
             min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 16px 20px;
-            background: #16213e;
-            border-bottom: 1px solid #0f3460;
-        }
-
-        .header h1 {
-            font-size: 1.2rem;
-            font-weight: 600;
-        }
-
-        .score-display {
-            font-size: 2rem;
-            font-weight: 700;
-            transition: color 0.3s;
-        }
-
-        .score-good { color: #00e676; }
-        .score-ok { color: #ffeb3b; }
-        .score-bad { color: #ff5252; }
-
-        .gauges-row {
-            display: flex;
-            justify-content: space-around;
-            padding: 20px 10px;
-            gap: 10px;
-        }
-
-        .gauge-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            flex: 1;
-            max-width: 200px;
-        }
-
-        .gauge-container canvas {
-            width: 100%;
-            height: auto;
-        }
-
-        .gauge-label {
-            font-size: 0.75rem;
-            color: #aaa;
-            margin-top: 4px;
-            text-align: center;
-        }
-
-        .gauge-value {
-            font-size: 1.1rem;
-            font-weight: 600;
-            margin-top: 2px;
-        }
-
-        .stats-section {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 12px;
-            padding: 16px 20px;
-        }
-
-        .stat-card {
-            background: #16213e;
-            border-radius: 10px;
-            padding: 12px;
-            text-align: center;
-        }
-
-        .stat-card .stat-value {
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: #e0e0e0;
-        }
-
-        .stat-card .stat-label {
-            font-size: 0.7rem;
-            color: #888;
-            margin-top: 4px;
-            text-transform: uppercase;
-        }
-
-        .controls {
-            padding: 20px;
-            text-align: center;
-        }
-
-        .btn-trip {
-            background: #0f3460;
-            color: #fff;
-            border: 2px solid #e94560;
-            border-radius: 50px;
-            padding: 14px 48px;
-            font-size: 1.1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .btn-trip:active {
-            transform: scale(0.95);
-        }
-
-        .btn-trip.active {
-            background: #e94560;
-            border-color: #e94560;
-        }
-
-        .btn-trip.calibrating {
-            background: #ff9800;
-            border-color: #ff9800;
-        }
-
-        .calibration-notice {
-            margin-top: 12px;
-            padding: 12px;
-            background: #2d2d44;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            color: #ffeb3b;
-            display: none;
-        }
-
-        .calibration-notice.show {
-            display: block;
-        }
-
-        .calibration-progress {
-            height: 4px;
-            background: #444;
-            border-radius: 2px;
-            margin-top: 8px;
-            overflow: hidden;
-        }
-
-        .calibration-progress-bar {
-            height: 100%;
-            background: #00e676;
-            width: 0%;
-            transition: width 0.1s;
-        }
-
-        .flag-controls {
-            display: flex;
-            gap: 8px;
-            justify-content: center;
-            margin-top: 12px;
-            flex-wrap: wrap;
-        }
-
-        .btn-flag {
-            border: none;
-            border-radius: 20px;
-            padding: 10px 16px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.1s;
-        }
-
-        .btn-flag:active {
-            transform: scale(0.93);
-        }
-
-        .btn-flag-over {
-            background: #ff9800;
-            color: #000;
-        }
-
-        .btn-flag-under {
-            background: #f44336;
-            color: #fff;
-        }
-
-        .btn-flag-smooth {
-            background: #4caf50;
-            color: #fff;
-        }
-
-        .flag-confirm {
-            margin-top: 8px;
-            font-size: 0.75rem;
-            color: #aaa;
-            text-align: center;
-        }
-
-        /* Unified Trip Log Section */
-        .triplog-section {
-            padding: 0 20px 20px;
-        }
-
-        .triplog-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px 0;
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .triplog-header h2 {
-            font-size: 1rem;
-            font-weight: 600;
-        }
-
-        .triplog-toggle {
-            font-size: 0.8rem;
-            color: #888;
-        }
-
-        .triplog-actions {
-            display: flex;
-            gap: 8px;
-            padding-bottom: 8px;
-        }
-
-        .btn-small {
-            background: #0f3460;
-            color: #aaa;
-            border: 1px solid #333;
-            border-radius: 4px;
-            padding: 4px 10px;
-            font-size: 0.7rem;
-            cursor: pointer;
-        }
-
-        .triplog-list {
-            display: none;
-        }
-
-        .triplog-list.open {
-            display: block;
-        }
-
-        /* Trip card in the log */
-        .trip-card {
-            background: #16213e;
-            border-radius: 8px;
-            margin-bottom: 12px;
-            overflow: hidden;
-        }
-
-        .trip-card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px 16px;
-            cursor: pointer;
-            border-bottom: 1px solid #0f3460;
-        }
-
-        .trip-card-header .trip-date {
-            font-size: 0.8rem;
-            color: #aaa;
-        }
-
-        .trip-card-header .trip-duration {
-            font-size: 0.75rem;
-            color: #666;
-        }
-
-        .trip-card-header .trip-score {
-            font-size: 1.4rem;
-            font-weight: 700;
-        }
-
-        .trip-card-body {
-            display: none;
-            padding: 12px 16px;
-            font-size: 0.75rem;
-        }
-
-        .trip-card-body.open {
-            display: block;
-        }
-
-        .trip-stats {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            margin-bottom: 12px;
-        }
-
-        .trip-stat {
-            text-align: center;
-            padding: 8px;
-            background: #0d1b2a;
-            border-radius: 4px;
-        }
-
-        .trip-stat-value {
-            font-weight: 700;
-            color: #e0e0e0;
-        }
-
-        .trip-stat-label {
-            font-size: 0.65rem;
-            color: #666;
-            margin-top: 2px;
-        }
-
-        /* Event timeline within a trip */
-        .event-timeline {
-            border-left: 2px solid #333;
-            margin-left: 8px;
-            padding-left: 16px;
-        }
-
-        .event-item {
-            position: relative;
-            padding: 6px 0;
-            font-size: 0.7rem;
-        }
-
-        .event-item::before {
-            content: '';
-            position: absolute;
-            left: -20px;
-            top: 10px;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #666;
-        }
-
-        .event-item.event-harsh::before { background: #f44336; }
-        .event-item.event-feedback-over::before { background: #ff9800; }
-        .event-item.event-feedback-under::before { background: #f44336; }
-        .event-item.event-feedback-smooth::before { background: #4caf50; }
-        .event-item.event-start::before { background: #2196f3; }
-        .event-item.event-end::before { background: #9c27b0; }
-
-        .event-time {
-            color: #666;
-            font-family: monospace;
-        }
-
-        .event-type {
-            font-weight: 600;
-            margin-left: 8px;
-        }
-
-        .event-detail {
-            color: #888;
-            margin-left: 8px;
-        }
-
-        .event-context {
-            margin-top: 4px;
-            padding: 6px 8px;
-            background: #0d1b2a;
-            border-radius: 4px;
-            font-family: monospace;
-            font-size: 0.65rem;
-            color: #8bc34a;
-        }
-
-        /* Live debug section (during active trip) */
-        .debug-section {
-            margin: 0 20px 16px;
-            background: #0d1b2a;
-            border: 1px solid #1b4332;
-            border-radius: 8px;
-            padding: 12px;
-            font-family: monospace;
-            font-size: 0.7rem;
-            color: #8bc34a;
-            display: none;
-        }
-
-        .debug-section.show {
-            display: block;
-        }
-
-        .debug-header {
-            font-size: 0.75rem;
-            font-weight: 700;
-            color: #4caf50;
-            margin-bottom: 8px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .calibration-status {
-            font-size: 0.65rem;
-            padding: 2px 8px;
-            border-radius: 10px;
-            background: #333;
-        }
-
-        .calibration-status.calibrated {
-            background: #1b4332;
-            color: #4caf50;
-        }
-
-        .calibration-status.uncalibrated {
-            background: #4a3000;
-            color: #ff9800;
-        }
-
-        .debug-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 4px 16px;
-        }
-
-        .debug-label {
-            color: #666;
-        }
-
-        .debug-log-label {
-            margin-top: 8px;
-            color: #666;
-            font-size: 0.65rem;
-        }
-
-        .debug-log {
-            max-height: 100px;
+            line-height: 1.4;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+        button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; }
+        button:disabled { opacity: 0.45; cursor: default; }
+        .wrap { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
+        [hidden] { display: none !important; }
+
+        /* ---------- header ---------- */
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 0 10px;
+        }
+        .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: 0.01em; }
+        .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 0.75rem; }
+        .icon-btn {
+            width: 40px; height: 40px; border-radius: 50%;
+            display: grid; place-items: center;
+            background: var(--surface); border: 1px solid var(--border);
+            color: var(--muted);
+        }
+        .icon-btn svg { width: 20px; height: 20px; }
+
+        /* ---------- shared bits ---------- */
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            min-height: 44px; padding: 0 18px; border-radius: 10px;
+            background: var(--surface-2); border: 1px solid var(--border);
+            font-weight: 600; font-size: 0.95rem;
+        }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn-danger { color: var(--record); }
+        .btn-block { width: 100%; }
+        .btn-sm { min-height: 34px; padding: 0 12px; font-size: 0.85rem; border-radius: 8px; }
+        .section-title {
+            display: flex; align-items: center; justify-content: space-between;
+            margin: 28px 0 10px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+        }
+        .section-title .btn { text-transform: none; letter-spacing: 0; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 10px; border-radius: 999px;
+            background: var(--surface); border: 1px solid var(--border);
+            font-size: 0.8rem; color: var(--muted);
+        }
+        .chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+        .chip.ok::before { background: var(--ok); }
+        .chip.warn::before { background: var(--warn); }
+        .chip.bad::before { background: var(--record); }
+        .muted { color: var(--muted); }
+        .banner {
+            border-radius: 10px; padding: 10px 12px; font-size: 0.85rem;
+            background: rgba(245, 185, 66, 0.12); border: 1px solid rgba(245, 185, 66, 0.35); color: #f8d58a;
+        }
+
+        /* ---------- home ---------- */
+        .hero { text-align: center; padding: 22px 0 6px; }
+        .start-btn {
+            width: 196px; height: 196px; border-radius: 50%;
+            margin: 18px auto 16px; display: grid; place-items: center;
+            background: radial-gradient(circle at 50% 40%, #2a1720, #1a1118);
+            border: 3px solid var(--record);
+            box-shadow: 0 0 0 10px rgba(255, 77, 94, 0.08), 0 12px 40px rgba(255, 77, 94, 0.18);
+            transition: transform 0.12s;
+        }
+        .start-btn:active { transform: scale(0.97); }
+        .start-btn .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--record); margin: 0 auto 10px; }
+        .start-btn .label { font-size: 1.5rem; font-weight: 700; }
+        .hint { color: var(--muted); font-size: 0.85rem; max-width: 330px; margin: 12px auto 0; }
+
+        .drive-list { display: flex; flex-direction: column; gap: 8px; }
+        .drive {
+            display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+            padding: 12px 14px;
+        }
+        .drive-main { flex: 1; min-width: 0; }
+        .drive-date { font-weight: 600; font-size: 0.95rem; }
+        .drive-meta { color: var(--muted); font-size: 0.8rem; }
+        .drive-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+        .pill {
+            font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+            background: var(--surface-2); border: 1px solid var(--border);
+        }
+        .pill-rate { color: var(--accent); border-color: var(--accent); }
+        .pill-rating { color: var(--text); }
+        .sent { font-size: 0.7rem; color: var(--muted); }
+        .sent.yes { color: var(--ok); }
+        .empty { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 18px; }
+
+        /* ---------- recording ---------- */
+        .rec-head { display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 18px; color: var(--record); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.1em; text-transform: uppercase; }
+        .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--record); animation: pulse 1.6s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+        .elapsed { text-align: center; font-size: 4rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin: 6px 0 2px; }
+        .rec-stats { display: flex; justify-content: center; gap: 28px; color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+        .rec-stats b { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+        .steady { margin: 18px 0; padding: 12px 14px; }
+        .steady-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 8px; }
+        .steady-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+        .steady-fill { height: 100%; width: 0%; background: var(--ok); border-radius: 4px; transition: width 0.3s, background 0.3s; }
+        .rough-btn {
+            width: 100%; min-height: 120px; border-radius: 18px; margin-top: 4px;
+            background: rgba(255, 159, 67, 0.12); border: 2px solid var(--rough); color: var(--rough);
+            font-size: 1.4rem; font-weight: 700;
+            transition: background 0.15s, transform 0.1s;
+        }
+        .rough-btn small { display: block; font-size: 0.8rem; font-weight: 500; opacity: 0.85; margin-top: 4px; }
+        .rough-btn.flash { background: rgba(255, 159, 67, 0.4); transform: scale(0.98); }
+        .stop-btn {
+            width: 100%; min-height: 56px; margin-top: 14px; border-radius: 14px;
+            background: var(--surface); border: 1px solid var(--border); font-weight: 700; font-size: 1.05rem;
+        }
+        .stop-btn.confirm { background: var(--record); border-color: var(--record); color: #fff; }
+
+        /* ---------- detail ---------- */
+        .back { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; padding: 14px 0 6px; }
+        .detail-title { font-size: 1.4rem; font-weight: 700; margin: 4px 0 2px; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+        .stat { padding: 12px 10px; text-align: center; }
+        .stat b { display: block; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+        .stat span { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+        .rating-box { padding: 14px; margin-top: 14px; display: flex; gap: 12px; align-items: flex-start; }
+        .rating-num { font-size: 2rem; font-weight: 800; line-height: 1; min-width: 56px; }
+        .rating-num small { font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+        .rating-body { flex: 1; font-size: 0.85rem; }
+        .rating-body .comment { margin-top: 4px; color: var(--text); }
+        .chart-card { padding: 12px; margin-top: 14px; }
+        .chart-card canvas { width: 100%; height: 150px; display: block; }
+        .chart-legend { display: flex; gap: 14px; font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+        .chart-legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+        .quality { list-style: none; padding: 6px 14px; margin-top: 14px; }
+        .quality li { display: flex; gap: 10px; padding: 8px 0; font-size: 0.85rem; border-bottom: 1px solid var(--border); }
+        .quality li:last-child { border-bottom: none; }
+        .quality .q-icon { width: 18px; flex: none; text-align: center; font-weight: 800; }
+        .q-ok .q-icon { color: var(--ok); }
+        .q-warn .q-icon { color: var(--warn); }
+        .q-bad .q-icon { color: var(--record); }
+        .detail-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+
+        /* ---------- sheets (rating, settings, intro) ---------- */
+        .sheet {
+            position: fixed; inset: 0; z-index: 50;
+            background: var(--bg);   /* opaque on purpose: nothing behind should sway a rating */
             overflow-y: auto;
-            margin-top: 4px;
-            font-size: 0.65rem;
-            color: #ff9800;
+            padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
         }
-
-        .debug-log div {
-            padding: 1px 0;
+        .sheet h2 { font-size: 1.4rem; margin: 22px 0 6px; }
+        .sheet p.lead { color: var(--muted); font-size: 0.9rem; margin-bottom: 8px; }
+        .field-label { font-weight: 600; font-size: 0.9rem; margin: 20px 0 8px; }
+        .field-label small { font-weight: 400; color: var(--muted); }
+        .choice-row { display: flex; flex-wrap: wrap; gap: 6px; }
+        .choice-row button {
+            flex: 1 1 auto; min-height: 44px; padding: 0 12px; border-radius: 10px;
+            background: var(--surface); border: 1px solid var(--border); font-size: 0.9rem;
         }
-
-        .notice {
-            text-align: center;
-            padding: 40px 20px;
-            color: #888;
-            font-size: 0.9rem;
-            line-height: 1.5;
+        .choice-scale button { flex: 1 1 0; padding: 0; min-width: 0; font-weight: 600; }
+        .choice-row button.selected { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+        .scale-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+        textarea, input[type=text] {
+            width: 100%; background: var(--surface); color: var(--text);
+            border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+            font: inherit; font-size: 1rem;
         }
-
-        .notice a {
-            color: #e94560;
+        textarea { resize: vertical; min-height: 84px; }
+        .sheet-actions { display: flex; gap: 10px; margin: 24px 0 12px; }
+        .sheet-actions .btn { flex: 1; }
+        .steps { list-style: none; counter-reset: s; margin: 14px 0; }
+        .steps li { counter-increment: s; position: relative; padding: 0 0 14px 38px; font-size: 0.92rem; }
+        .steps li::before {
+            content: counter(s); position: absolute; left: 0; top: -2px;
+            width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+            background: var(--surface-2); border: 1px solid var(--border); font-weight: 700; font-size: 0.8rem;
         }
+        .privacy { padding: 12px 14px; font-size: 0.85rem; color: var(--muted); }
+        .privacy b { color: var(--text); }
+        .setting { padding: 14px; margin-top: 10px; }
+        .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .setting p { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+        .switch { position: relative; width: 48px; height: 28px; flex: none; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .switch span { position: absolute; inset: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; transition: 0.2s; }
+        .switch span::after { content: ''; position: absolute; width: 22px; height: 22px; left: 2px; top: 2px; background: var(--muted); border-radius: 50%; transition: 0.2s; }
+        .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+        .switch input:checked + span::after { transform: translateX(20px); background: #fff; }
 
-        @media (orientation: landscape) {
-            .gauges-row {
-                padding: 10px;
-            }
-            .stats-section {
-                grid-template-columns: repeat(5, 1fr);
-            }
-        }
-
-        @media (min-width: 600px) {
-            .stats-section {
-                grid-template-columns: repeat(5, 1fr);
-            }
+        .toast {
+            position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+            padding: 10px 18px; font-size: 0.9rem; z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
         }
     </style>
 </head>
 <body>
-    <div class="header">
-        <h1>Driver Score <span style="font-size:0.6rem;color:#666">v1.0 ISO 2631</span></h1>
-        <div class="score-display score-good" id="scoreDisplay">100</div>
+
+<!-- ==================== HOME ==================== -->
+<main id="screenHome" class="wrap">
+    <div class="topbar">
+        <div class="brand">How's my driving<small>Drive collection</small></div>
+        <button class="icon-btn" id="btnSettings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="#171b26"/><circle cx="15" cy="12" r="2" fill="#171b26"/><circle cx="7" cy="18" r="2" fill="#171b26"/></svg>
+        </button>
     </div>
 
-    <div class="gauges-row">
-        <div class="gauge-container">
-            <canvas id="gaugeLongitudinal" width="200" height="120"></canvas>
-            <div class="gauge-label">Weighted Long (Wd)</div>
-            <div class="gauge-value" id="valueLong">0.00g</div>
-        </div>
-        <div class="gauge-container">
-            <canvas id="gaugeLateral" width="200" height="120"></canvas>
-            <div class="gauge-label">Weighted Lat (Wd)</div>
-            <div class="gauge-value" id="valueLat">0.00g</div>
-        </div>
+    <section class="hero">
+        <div class="chips" id="homeChips"></div>
+        <button class="start-btn" id="btnStart" aria-label="Start recording">
+            <div><div class="dot"></div><div class="label">Start</div></div>
+        </button>
+        <p class="hint">Leave this page open on screen for the whole drive. If the screen locks or you switch apps, recording pauses.</p>
+        <p class="banner" id="sensorNotice" hidden style="margin-top:14px">Motion sensors aren't available here. Open this page on a phone, over https.</p>
+    </section>
+
+    <div class="section-title">
+        <span>Your drives</span>
+        <button class="btn btn-primary btn-sm" id="btnSendUnsent" hidden></button>
+    </div>
+    <div class="drive-list" id="driveList"></div>
+</main>
+
+<!-- ==================== RECORDING ==================== -->
+<main id="screenRecording" class="wrap" hidden>
+    <div class="rec-head"><span class="rec-dot"></span>Recording</div>
+    <div class="elapsed" id="recElapsed">0:00</div>
+    <div class="rec-stats">
+        <div><b id="recDistance">0.0</b> km</div>
+        <div><b id="recSpeed">–</b> km/h</div>
+    </div>
+    <div class="chips" id="recChips"></div>
+    <p class="banner" id="gapBanner" hidden style="margin-top:14px"></p>
+
+    <div class="card steady">
+        <div class="steady-row"><span>Phone steadiness</span><span id="steadyLabel" class="muted">–</span></div>
+        <div class="steady-bar"><div class="steady-fill" id="steadyFill"></div></div>
     </div>
 
-    <div class="stats-section">
-        <div class="stat-card">
-            <div class="stat-value" id="statJerk">0.00</div>
-            <div class="stat-label">VDV (m/s¹·⁷⁵)</div>
+    <button class="rough-btn" id="btnRough">Rough moment<small id="roughCount">Passengers: tap when something feels harsh</small></button>
+    <button class="stop-btn" id="btnStop">Stop</button>
+</main>
+
+<!-- ==================== DRIVE DETAIL ==================== -->
+<main id="screenDetail" class="wrap" hidden>
+    <button class="back" id="btnBack">‹ Drives</button>
+    <div class="detail-title" id="detailTitle"></div>
+    <div class="muted" id="detailSub"></div>
+    <div id="detailRating"></div>
+    <div class="stats" id="detailStats"></div>
+    <div class="card chart-card" id="detailChartCard">
+        <canvas id="detailChart"></canvas>
+        <div class="chart-legend"><span><i style="background:var(--accent)"></i>Speed (km/h)</span><span><i style="background:var(--rough)"></i>Rough moment</span></div>
+    </div>
+    <ul class="card quality" id="detailQuality"></ul>
+    <div class="detail-actions">
+        <button class="btn btn-primary btn-block" id="btnDetailSend">Send drive</button>
+        <button class="btn btn-danger btn-block" id="btnDetailDelete">Delete drive</button>
+    </div>
+</main>
+
+<!-- ==================== RATING ==================== -->
+<div class="sheet" id="sheetRating" hidden>
+    <div class="wrap">
+        <h2>How was the driving?</h2>
+        <p class="lead">Rate the <b>driving</b>, not the road or the car. These ratings are what the score will be built from.</p>
+
+        <div class="field-label">Overall</div>
+        <div class="choice-row choice-scale" data-group="overall">
+            <button data-value="1">1</button><button data-value="2">2</button><button data-value="3">3</button><button data-value="4">4</button><button data-value="5">5</button><button data-value="6">6</button><button data-value="7">7</button><button data-value="8">8</button><button data-value="9">9</button><button data-value="10">10</button>
         </div>
-        <div class="stat-card">
-            <div class="stat-value" id="statPeakLong">0.00</div>
-            <div class="stat-label">Peak Wt Long</div>
+        <div class="scale-ends"><span>Scary</span><span>Couldn't fault it</span></div>
+
+        <div class="field-label">Where was the phone?</div>
+        <div class="choice-row" data-group="phone">
+            <button data-value="mount-solid">Solid mount</button><button data-value="mount-wobbly">Wobbly mount</button><button data-value="hand">In a hand</button><button data-value="loose">Loose (seat, tray)</button><button data-value="pocket">Pocket or bag</button>
         </div>
-        <div class="stat-card">
-            <div class="stat-value" id="statPeakLat">0.00</div>
-            <div class="stat-label">Peak Wt Lat</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-value" id="statEvents">Good</div>
-            <div class="stat-label">Comfort</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-value" id="statDuration">0:00</div>
-            <div class="stat-label">Duration</div>
+
+        <div class="field-label">What stood out? <small>optional</small></div>
+        <textarea id="ratingComment" placeholder="e.g. Braked late at the lights near the end, otherwise smooth. Bumpy road, but well handled."></textarea>
+
+        <div class="sheet-actions">
+            <button class="btn" id="btnRateLater">Later</button>
+            <button class="btn btn-primary" id="btnRateSave" disabled>Save</button>
         </div>
     </div>
+</div>
 
-    <div class="controls">
-        <button class="btn-trip" id="btnTrip">Start Trip</button>
-        <div class="calibration-notice" id="calibrationNotice">
-            <strong>Calibrating...</strong> Drive straight at a steady speed for 5 seconds.
-            <div class="calibration-progress">
-                <div class="calibration-progress-bar" id="calibrationBar"></div>
+<!-- ==================== SETTINGS ==================== -->
+<div class="sheet" id="sheetSettings" hidden>
+    <div class="wrap">
+        <button class="back" id="btnSettingsClose">‹ Back</button>
+        <h2>Settings</h2>
+
+        <div class="card setting">
+            <div class="field-label" style="margin-top:0">Your name</div>
+            <input type="text" id="settingName" placeholder="Optional" autocomplete="given-name">
+            <p>Added to your ratings. Everyone uses the 1–10 scale a bit differently, and knowing who rated what lets the analysis allow for that.</p>
+        </div>
+
+        <div class="card setting">
+            <div class="setting-row">
+                <div><b>Hide start and end of route</b></div>
+                <label class="switch"><input type="checkbox" id="settingHideEnds"><span></span></label>
+            </div>
+            <p>When sending, blank out GPS positions within 300 m of where each drive starts and ends. Speed is kept.</p>
+        </div>
+
+        <div class="card setting" id="legacySetting" hidden>
+            <b>Old trip summaries</b>
+            <p id="legacyText"></p>
+            <div style="display:flex; gap:8px; margin-top:10px">
+                <button class="btn btn-sm" id="btnLegacyExport">Download</button>
+                <button class="btn btn-sm btn-danger" id="btnLegacyDelete">Delete</button>
             </div>
         </div>
-        <div class="flag-controls" id="flagControls" style="display:none;">
-            <button class="btn-flag btn-flag-over" id="btnOverPenalized" title="Score is too low for how I was driving">Over-penalized</button>
-            <button class="btn-flag btn-flag-under" id="btnUnderPenalized" title="Felt dangerous but score didn't reflect it">Under-penalized</button>
-            <button class="btn-flag btn-flag-smooth" id="btnSmooth" title="Driving felt smooth and good">Felt Smooth</button>
-        </div>
-        <div class="flag-confirm" id="flagConfirm" style="display:none;"></div>
-    </div>
 
-    <div class="debug-section" id="debugSection">
-        <div class="debug-header">
-            <span>ISO 2631 Live Data</span>
-            <span class="calibration-status uncalibrated" id="calibrationStatus">Uncalibrated</span>
-        </div>
-        <div class="debug-grid">
-            <div><span class="debug-label">Wt Long:</span> <span id="dbgLong">0</span>g</div>
-            <div><span class="debug-label">Wt Lat:</span> <span id="dbgLat">0</span>g</div>
-            <div><span class="debug-label">Raw Phone Y:</span> <span id="dbgRawY">0</span>g</div>
-            <div><span class="debug-label">Raw Phone X:</span> <span id="dbgRawX">0</span>g</div>
-            <div><span class="debug-label">VDV Total:</span> <span id="dbgJerk">0</span></div>
-            <div><span class="debug-label">Comfort:</span> <span id="dbgPenalty">Good</span></div>
-            <div><span class="debug-label">VDV Vert:</span> <span id="dbgRate">0</span></div>
-            <div><span class="debug-label">Samples:</span> <span id="dbgSamples">0</span></div>
-        </div>
-        <div class="debug-log-label">Event Log:</div>
-        <div class="debug-log" id="debugLog"></div>
-    </div>
-
-    <div class="triplog-section">
-        <div class="triplog-header" id="triplogHeader">
-            <h2>Trip Log</h2>
-            <span class="triplog-toggle" id="triplogToggle">Show</span>
-        </div>
-        <div class="triplog-list" id="triplogList">
-            <div class="triplog-actions">
-                <button class="btn-small" id="btnExportLog">Export All Data</button>
-                <button class="btn-small" id="btnClearLog">Clear All</button>
+        <div class="card setting">
+            <div style="display:flex; gap:8px; flex-wrap:wrap">
+                <button class="btn btn-sm" id="btnShowIntro">Show intro again</button>
+                <button class="btn btn-sm btn-danger" id="btnDeleteAll">Delete all drives</button>
             </div>
-            <div id="triplogItems"></div>
         </div>
     </div>
+</div>
 
-    <div class="notice" id="notice" style="display:none;">
-        Motion sensors unavailable.<br>
-        This app requires HTTPS and a device with an accelerometer.<br>
-        Please open on a mobile device over a secure connection.
+<!-- ==================== INTRO ==================== -->
+<div class="sheet" id="sheetIntro" hidden>
+    <div class="wrap">
+        <h2>Help build a driving score</h2>
+        <p class="lead">There's no score yet. We're collecting real drives with honest ratings, and the score will be built to match them.</p>
+        <ol class="steps">
+            <li><b>Put the phone in a holder</b> if you can, at any angle. In a hand or on a seat is fine too; just say so afterwards.</li>
+            <li><b>Press Start and leave this page on screen</b> for the whole drive. If the screen locks or you switch apps, recording pauses.</li>
+            <li><b>Passengers:</b> tap <i>Rough moment</i> whenever something feels harsh. <b>Drivers:</b> don't touch the phone.</li>
+            <li><b>Afterwards, rate the drive</b> from 1 to 10 and send it.</li>
+        </ol>
+        <div class="card privacy">
+            Records <b>motion sensors</b> and <b>GPS location</b>, stored only on this phone. <b>Nothing is sent</b> until you press Send, and the start and end of your route are hidden when you do.
+        </div>
+        <div class="field-label">Your name <small>optional, added to your ratings</small></div>
+        <input type="text" id="introName" placeholder="e.g. Sam" autocomplete="given-name">
+        <div class="sheet-actions">
+            <button class="btn btn-primary" id="btnIntroDone">Got it</button>
+        </div>
     </div>
-
-    <script>
-        // ==================== CONSTANTS ====================
-        const G = 9.81;
-
-        // ISO 2631-1 Standard Constants
-        // Sample rate and processing
-        const SAMPLE_RATE = 60;               // Hz - typical device motion event rate
-        const TIMESERIES_INTERVAL = 100;      // ms - record data at 10Hz for logging
-
-        // Madgwick filter parameters
-        const MADGWICK_BETA = 0.1;            // Filter gain - lower = smoother, higher = faster response
-
-        // ISO 2631 comfort thresholds (VDV in m/s^1.75)
-        // Based on ISO 2631-1:1997 Annex C
-        const VDV_NOT_UNCOMFORTABLE = 0.5;    // Below this = very comfortable
-        const VDV_LITTLE_UNCOMFORTABLE = 1.0; // Slight discomfort begins
-        const VDV_FAIRLY_UNCOMFORTABLE = 1.6; // Moderate discomfort
-        const VDV_UNCOMFORTABLE = 2.5;        // Uncomfortable
-        const VDV_VERY_UNCOMFORTABLE = 3.2;   // Very uncomfortable
-        const VDV_EXTREMELY_UNCOMFORTABLE = 5.0; // Extremely uncomfortable
-
-        // Score mapping - VDV to 0-100 score
-        // Score 100 = VDV 0
-        // Score 0 = VDV >= VDV_EXTREMELY_UNCOMFORTABLE
-        const SCORE_VDV_SCALE = VDV_EXTREMELY_UNCOMFORTABLE;
-
-        // Calibration parameters
-        const CALIBRATION_DURATION = 5000;    // ms to calibrate
-        const CALIBRATION_SAMPLES_NEEDED = 50; // samples needed
-
-        // ==================== STATE ====================
-        let running = false;
-        let calibrating = false;
-        let isCalibrated = false;
-        let score = 100;
-        let tripStart = null;
-        let durationInterval = null;
-
-        // Sensor data
-        let prevTime = 0;
-        let currentLongG = 0;
-        let currentLatG = 0;
-        let currentVertG = 0;
-        let rawPhoneX = 0;
-        let rawPhoneY = 0;
-        let rawPhoneZ = 0;
-
-        // Peak tracking
-        let peakLong = 0;
-        let peakLat = 0;
-        let peakVert = 0;
-
-        // Calibration - rotation matrix to transform phone coords to car coords
-        let calibrationSamples = [];
-        let rotationMatrix = null;
-
-        // Madgwick filter state - quaternion representing orientation
-        let orientation = { w: 1, x: 0, y: 0, z: 0 };
-
-        // ISO 2631 filter states (biquad IIR filters)
-        let wkFilterState = null;  // Vertical axis Wk weighting
-        let wdFilterStateX = null; // Horizontal X-axis Wd weighting
-        let wdFilterStateY = null; // Horizontal Y-axis Wd weighting
-
-        // High-pass filter states (remove gravity/DC offset)
-        let hpFilterState = { x: 0, y: 0, z: 0, prevIn: { x: 0, y: 0, z: 0 } };
-
-        // VDV (Vibration Dose Value) accumulation
-        let vdvAccumX = 0;  // Longitudinal
-        let vdvAccumY = 0;  // Lateral
-        let vdvAccumZ = 0;  // Vertical
-        let vdvTotal = 0;   // Combined VDV
-        let sampleCount = 0;
-
-        // Current weighted acceleration values
-        let weightedLongG = 0;
-        let weightedLatG = 0;
-        let weightedVertG = 0;
-
-        // RMS values (running)
-        let rmsLong = 0;
-        let rmsLat = 0;
-        let rmsVert = 0;
-
-        // Time series recording
-        let timeSeries = [];
-        let lastTimeSeriesSample = 0;
-
-        // Event log for current trip (stored with trip)
-        let tripEvents = [];
-
-        // ==================== ISO 2631 FILTER COEFFICIENTS ====================
-        // These are approximations of the ISO 2631-1 frequency weighting curves
-        // implemented as cascaded biquad IIR filters
-
-        // Wk weighting (vertical vibration) - peak sensitivity around 4-8 Hz
-        // Approximated with 2nd order bandpass + shelving filters
-        const WK_COEFFS = {
-            // Bandpass centered around 5.6 Hz (peak sensitivity)
-            b: [0.0675, 0, -0.0675],
-            a: [1, -1.8227, 0.8650]
-        };
-
-        // Wd weighting (horizontal vibration) - peak sensitivity around 1-2 Hz
-        // Approximated with 2nd order bandpass
-        const WD_COEFFS = {
-            // Bandpass centered around 1.4 Hz (peak sensitivity)
-            b: [0.0201, 0, -0.0201],
-            a: [1, -1.9597, 0.9602]
-        };
-
-        // High-pass filter to remove DC offset (gravity)
-        // Cutoff at 0.4 Hz
-        const HP_ALPHA = 0.95;  // High-pass filter coefficient
-
-        // ==================== DOM ELEMENTS ====================
-        const scoreDisplay = document.getElementById('scoreDisplay');
-        const valueLong = document.getElementById('valueLong');
-        const valueLat = document.getElementById('valueLat');
-        const statJerk = document.getElementById('statJerk');
-        const statPeakLong = document.getElementById('statPeakLong');
-        const statPeakLat = document.getElementById('statPeakLat');
-        const statEvents = document.getElementById('statEvents');
-        const statDuration = document.getElementById('statDuration');
-        const btnTrip = document.getElementById('btnTrip');
-        const notice = document.getElementById('notice');
-
-        const calibrationNotice = document.getElementById('calibrationNotice');
-        const calibrationBar = document.getElementById('calibrationBar');
-        const calibrationStatus = document.getElementById('calibrationStatus');
-
-        const dbgLong = document.getElementById('dbgLong');
-        const dbgLat = document.getElementById('dbgLat');
-        const dbgRawX = document.getElementById('dbgRawX');
-        const dbgRawY = document.getElementById('dbgRawY');
-        const dbgJerk = document.getElementById('dbgJerk');
-        const dbgPenalty = document.getElementById('dbgPenalty');
-        const dbgRate = document.getElementById('dbgRate');
-        const dbgSamples = document.getElementById('dbgSamples');
-        const debugLog = document.getElementById('debugLog');
-        const debugSection = document.getElementById('debugSection');
-
-        const flagControls = document.getElementById('flagControls');
-        const flagConfirm = document.getElementById('flagConfirm');
-        const btnOverPenalized = document.getElementById('btnOverPenalized');
-        const btnUnderPenalized = document.getElementById('btnUnderPenalized');
-        const btnSmooth = document.getElementById('btnSmooth');
-
-        const triplogHeader = document.getElementById('triplogHeader');
-        const triplogToggle = document.getElementById('triplogToggle');
-        const triplogList = document.getElementById('triplogList');
-        const triplogItems = document.getElementById('triplogItems');
-        const btnExportLog = document.getElementById('btnExportLog');
-        const btnClearLog = document.getElementById('btnClearLog');
-
-        // ==================== UTILITY FUNCTIONS ====================
-        function logEvent(msg, type = 'info') {
-            const now = Date.now();
-            const elapsed = tripStart ? formatDuration(now - tripStart) : '0:00';
-
-            // Add to trip events
-            tripEvents.push({
-                time: now,
-                elapsed: elapsed,
-                type: type,
-                message: msg,
-                longG: currentLongG.toFixed(3),
-                latG: currentLatG.toFixed(3),
-                vertG: currentVertG.toFixed(3),
-                vdv: vdvTotal.toFixed(3)
-            });
-
-            // Update debug log UI
-            const el = document.createElement('div');
-            const t = new Date();
-            el.textContent = t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}) + ' ' + msg;
-            debugLog.prepend(el);
-            while (debugLog.children.length > 20) debugLog.removeChild(debugLog.lastChild);
-        }
-
-        function formatDuration(ms) {
-            const totalSec = Math.floor(ms / 1000);
-            const min = Math.floor(totalSec / 60);
-            const sec = totalSec % 60;
-            return min + ':' + String(sec).padStart(2, '0');
-        }
-
-        function updateDuration() {
-            if (tripStart) {
-                statDuration.textContent = formatDuration(Date.now() - tripStart);
-            }
-        }
-
-        // ==================== MADGWICK FILTER ====================
-        // Simplified Madgwick AHRS filter for orientation estimation
-        // Uses only accelerometer (no gyroscope), so provides gravity direction estimation
-
-        function normalizeQuaternion(q) {
-            const norm = Math.sqrt(q.w*q.w + q.x*q.x + q.y*q.y + q.z*q.z);
-            if (norm === 0) return { w: 1, x: 0, y: 0, z: 0 };
-            return { w: q.w/norm, x: q.x/norm, y: q.y/norm, z: q.z/norm };
-        }
-
-        function madgwickUpdateAccelOnly(q, ax, ay, az, beta, dt) {
-            // Normalize accelerometer measurement
-            let norm = Math.sqrt(ax*ax + ay*ay + az*az);
-            if (norm === 0) return q;
-            ax /= norm; ay /= norm; az /= norm;
-
-            // Gradient descent step to align estimated gravity with measured
-            // Estimated gravity direction from quaternion: [2(q.x*q.z - q.w*q.y), 2(q.w*q.x + q.y*q.z), q.w² - q.x² - q.y² + q.z²]
-            const _2qw = 2 * q.w, _2qx = 2 * q.x, _2qy = 2 * q.y, _2qz = 2 * q.z;
-            const _4qw = 4 * q.w, _4qx = 4 * q.x, _4qy = 4 * q.y;
-            const _8qx = 8 * q.x, _8qy = 8 * q.y;
-            const qwqw = q.w * q.w, qxqx = q.x * q.x, qyqy = q.y * q.y, qzqz = q.z * q.z;
-
-            // Objective function gradient
-            const f1 = _2qx * q.z - _2qw * q.y - ax;
-            const f2 = _2qw * q.x + _2qy * q.z - ay;
-            const f3 = 1 - _2qx * q.x - _2qy * q.y - az;
-
-            // Jacobian
-            const J11 = -_2qy, J12 = _2qz, J13 = -_2qw, J14 = _2qx;
-            const J21 = _2qx, J22 = _2qw, J23 = _2qz, J24 = _2qy;
-            const J31 = 0, J32 = -_4qx, J33 = -_4qy, J34 = 0;
-
-            // Gradient = J' * f
-            let gw = J11*f1 + J21*f2 + J31*f3;
-            let gx = J12*f1 + J22*f2 + J32*f3;
-            let gy = J13*f1 + J23*f2 + J33*f3;
-            let gz = J14*f1 + J24*f2 + J34*f3;
-
-            // Normalize gradient
-            norm = Math.sqrt(gw*gw + gx*gx + gy*gy + gz*gz);
-            if (norm > 0) {
-                gw /= norm; gx /= norm; gy /= norm; gz /= norm;
-            }
-
-            // Apply gradient descent step
-            const newQ = {
-                w: q.w - beta * gw,
-                x: q.x - beta * gx,
-                y: q.y - beta * gy,
-                z: q.z - beta * gz
-            };
-
-            return normalizeQuaternion(newQ);
-        }
-
-        // Rotate acceleration vector by inverse quaternion to get world-frame acceleration
-        function rotateVectorByQuaternion(v, q) {
-            // v' = q * v * q^-1 (for unit quaternion, q^-1 = q*)
-            // For pure vector v = (0, vx, vy, vz)
-            const qw = q.w, qx = q.x, qy = q.y, qz = q.z;
-            const vx = v.x, vy = v.y, vz = v.z;
-
-            // Rotation matrix from quaternion
-            const r00 = 1 - 2*(qy*qy + qz*qz);
-            const r01 = 2*(qx*qy - qw*qz);
-            const r02 = 2*(qx*qz + qw*qy);
-            const r10 = 2*(qx*qy + qw*qz);
-            const r11 = 1 - 2*(qx*qx + qz*qz);
-            const r12 = 2*(qy*qz - qw*qx);
-            const r20 = 2*(qx*qz - qw*qy);
-            const r21 = 2*(qy*qz + qw*qx);
-            const r22 = 1 - 2*(qx*qx + qy*qy);
-
-            return {
-                x: r00*vx + r01*vy + r02*vz,
-                y: r10*vx + r11*vy + r12*vz,
-                z: r20*vx + r21*vy + r22*vz
-            };
-        }
-
-        // ==================== BIQUAD IIR FILTER ====================
-        function createBiquadState() {
-            return { x1: 0, x2: 0, y1: 0, y2: 0 };
-        }
-
-        function biquadFilter(input, coeffs, state) {
-            // Direct Form II implementation
-            const output = coeffs.b[0] * input + coeffs.b[1] * state.x1 + coeffs.b[2] * state.x2
-                         - coeffs.a[1] * state.y1 - coeffs.a[2] * state.y2;
-
-            // Update state
-            state.x2 = state.x1;
-            state.x1 = input;
-            state.y2 = state.y1;
-            state.y1 = output;
-
-            return output;
-        }
-
-        // High-pass filter to remove DC/gravity
-        function highPassFilter(input, axis) {
-            const output = HP_ALPHA * (hpFilterState[axis] + input - hpFilterState.prevIn[axis]);
-            hpFilterState.prevIn[axis] = input;
-            hpFilterState[axis] = output;
-            return output;
-        }
-
-        // ==================== ISO 2631 PROCESSING ====================
-        function initializeFilters() {
-            wkFilterState = createBiquadState();
-            wdFilterStateX = createBiquadState();
-            wdFilterStateY = createBiquadState();
-            hpFilterState = { x: 0, y: 0, z: 0, prevIn: { x: 0, y: 0, z: 0 } };
-            orientation = { w: 1, x: 0, y: 0, z: 0 };
-        }
-
-        function processISO2631(ax, ay, az, dt) {
-            // Step 1: Update Madgwick filter to estimate orientation
-            orientation = madgwickUpdateAccelOnly(orientation, ax, ay, az, MADGWICK_BETA, dt);
-
-            // Step 2: Rotate to world frame (gravity-aligned)
-            const worldAccel = rotateVectorByQuaternion({ x: ax, y: ay, z: az }, orientation);
-
-            // Step 3: Remove gravity from Z-axis (world frame Z is vertical)
-            const linearAccel = {
-                x: worldAccel.x,
-                y: worldAccel.y,
-                z: worldAccel.z - G  // Remove gravity
-            };
-
-            // Step 4: High-pass filter to remove any residual DC offset
-            const hpAccel = {
-                x: highPassFilter(linearAccel.x, 'x'),
-                y: highPassFilter(linearAccel.y, 'y'),
-                z: highPassFilter(linearAccel.z, 'z')
-            };
-
-            // Step 5: Apply ISO 2631 frequency weighting
-            // X, Y (horizontal) use Wd weighting
-            // Z (vertical) uses Wk weighting
-            weightedLongG = biquadFilter(hpAccel.y, WD_COEFFS, wdFilterStateY);  // Forward/back
-            weightedLatG = biquadFilter(hpAccel.x, WD_COEFFS, wdFilterStateX);   // Left/right
-            weightedVertG = biquadFilter(hpAccel.z, WK_COEFFS, wkFilterState);   // Up/down
-
-            // Step 6: Accumulate for VDV calculation
-            // VDV = (integral of a^4 dt)^0.25
-            // We accumulate a^4 and take 4th root at the end
-            const awX4 = Math.pow(Math.abs(weightedLongG), 4) * dt;
-            const awY4 = Math.pow(Math.abs(weightedLatG), 4) * dt;
-            const awZ4 = Math.pow(Math.abs(weightedVertG), 4) * dt;
-
-            vdvAccumX += awX4;
-            vdvAccumY += awY4;
-            vdvAccumZ += awZ4;
-            sampleCount++;
-
-            // Calculate current VDV values (4th root of accumulated a^4)
-            const vdvX = Math.pow(vdvAccumX, 0.25);
-            const vdvY = Math.pow(vdvAccumY, 0.25);
-            const vdvZ = Math.pow(vdvAccumZ, 0.25);
-
-            // Total VDV using root-sum-of-squares with axis multipliers (ISO 2631-1)
-            // k_x = k_y = 1.4, k_z = 1.0 for seated position
-            const kx = 1.4, ky = 1.4, kz = 1.0;
-            vdvTotal = Math.sqrt(
-                Math.pow(kx * vdvX, 2) +
-                Math.pow(ky * vdvY, 2) +
-                Math.pow(kz * vdvZ, 2)
-            );
-
-            // Calculate running RMS values
-            if (sampleCount > 0) {
-                const sumSqX = vdvAccumX / dt;  // Approximation
-                const sumSqY = vdvAccumY / dt;
-                const sumSqZ = vdvAccumZ / dt;
-                const totalTime = sampleCount * dt;
-
-                rmsLong = Math.pow(vdvAccumX / totalTime, 0.25) * Math.pow(totalTime, 0.25);
-                rmsLat = Math.pow(vdvAccumY / totalTime, 0.25) * Math.pow(totalTime, 0.25);
-                rmsVert = Math.pow(vdvAccumZ / totalTime, 0.25) * Math.pow(totalTime, 0.25);
-            }
-
-            return {
-                vdvTotal,
-                vdvX,
-                vdvY,
-                vdvZ,
-                weightedLong: weightedLongG / G,  // Convert to g
-                weightedLat: weightedLatG / G,
-                weightedVert: weightedVertG / G
-            };
-        }
-
-        // Calculate comfort score from VDV (0-100)
-        function calculateComfortScore(vdv) {
-            // Exponential decay from 100 to 0 as VDV increases
-            // Score 100 at VDV=0, approaching 0 at VDV=SCORE_VDV_SCALE
-            const normalizedVDV = Math.min(1, vdv / SCORE_VDV_SCALE);
-            return Math.round(100 * Math.exp(-3 * normalizedVDV));
-        }
-
-        // Get comfort category based on ISO 2631-1 Annex C
-        function getComfortCategory(vdv) {
-            if (vdv < VDV_NOT_UNCOMFORTABLE) return 'Not uncomfortable';
-            if (vdv < VDV_LITTLE_UNCOMFORTABLE) return 'A little uncomfortable';
-            if (vdv < VDV_FAIRLY_UNCOMFORTABLE) return 'Fairly uncomfortable';
-            if (vdv < VDV_UNCOMFORTABLE) return 'Uncomfortable';
-            if (vdv < VDV_VERY_UNCOMFORTABLE) return 'Very uncomfortable';
-            return 'Extremely uncomfortable';
-        }
-
-        // ==================== CALIBRATION ====================
-        function startCalibration() {
-            calibrating = true;
-            calibrationSamples = [];
-            calibrationNotice.classList.add('show');
-            calibrationBar.style.width = '0%';
-            btnTrip.textContent = 'Calibrating...';
-            btnTrip.classList.add('calibrating');
-            logEvent('Calibration started - drive straight', 'calibration');
-        }
-
-        function processCalibrationSample(ax, ay, az) {
-            calibrationSamples.push({ x: ax, y: ay, z: az });
-
-            const progress = Math.min(100, (calibrationSamples.length / CALIBRATION_SAMPLES_NEEDED) * 100);
-            calibrationBar.style.width = progress + '%';
-
-            if (calibrationSamples.length >= CALIBRATION_SAMPLES_NEEDED) {
-                finishCalibration();
-            }
-        }
-
-        function finishCalibration() {
-            calibrating = false;
-            calibrationNotice.classList.remove('show');
-
-            // Calculate average acceleration direction during calibration
-            // This should point in the direction of travel (forward)
-            let avgX = 0, avgY = 0;
-            for (const s of calibrationSamples) {
-                avgX += s.x;
-                avgY += s.y;
-            }
-            avgX /= calibrationSamples.length;
-            avgY /= calibrationSamples.length;
-
-            // The average acceleration during straight driving at constant speed should be ~0
-            // But small biases indicate phone orientation
-            // For better calibration, we look at the variance/dominant direction
-
-            // Calculate the principal axis of acceleration variance
-            let sumXX = 0, sumYY = 0, sumXY = 0;
-            for (const s of calibrationSamples) {
-                const dx = s.x - avgX;
-                const dy = s.y - avgY;
-                sumXX += dx * dx;
-                sumYY += dy * dy;
-                sumXY += dx * dy;
-            }
-
-            // If there's not enough variance, assume phone is aligned with car
-            const totalVariance = sumXX + sumYY;
-            if (totalVariance < 0.1) {
-                // Phone might be flat or not moving much - use identity
-                rotationMatrix = { cos: 1, sin: 0 };
-                logEvent('Calibration: low variance, assuming aligned', 'calibration');
-            } else {
-                // Find angle of principal axis using eigenvector of covariance matrix
-                // For 2x2: angle = 0.5 * atan2(2*sumXY, sumXX - sumYY)
-                const angle = 0.5 * Math.atan2(2 * sumXY, sumXX - sumYY);
-                rotationMatrix = { cos: Math.cos(-angle), sin: Math.sin(-angle) };
-                logEvent('Calibration: rotation ' + (angle * 180 / Math.PI).toFixed(1) + '°', 'calibration');
-            }
-
-            isCalibrated = true;
-            calibrationStatus.textContent = 'Calibrated';
-            calibrationStatus.classList.remove('uncalibrated');
-            calibrationStatus.classList.add('calibrated');
-
-            btnTrip.textContent = 'Stop Trip';
-            btnTrip.classList.remove('calibrating');
-            btnTrip.classList.add('active');
-            flagControls.style.display = 'flex';
-        }
-
-        function skipCalibration() {
-            // Use without calibration - phone axes = car axes
-            calibrating = false;
-            isCalibrated = false;
-            calibrationNotice.classList.remove('show');
-            rotationMatrix = { cos: 1, sin: 0 };
-
-            calibrationStatus.textContent = 'Uncalibrated';
-            calibrationStatus.classList.add('uncalibrated');
-            calibrationStatus.classList.remove('calibrated');
-
-            btnTrip.textContent = 'Stop Trip';
-            btnTrip.classList.remove('calibrating');
-            btnTrip.classList.add('active');
-            flagControls.style.display = 'flex';
-
-            logEvent('Calibration skipped - using phone orientation', 'calibration');
-        }
-
-        function transformToCarCoords(phoneX, phoneY) {
-            if (!rotationMatrix) {
-                return { longG: phoneY / G, latG: phoneX / G };
-            }
-            // Apply rotation: [cos -sin; sin cos] * [x; y]
-            const carX = rotationMatrix.cos * phoneX - rotationMatrix.sin * phoneY;
-            const carY = rotationMatrix.sin * phoneX + rotationMatrix.cos * phoneY;
-            return { longG: carY / G, latG: carX / G };
-        }
-
-        // ==================== GAUGE DRAWING ====================
-        const canvasLong = document.getElementById('gaugeLongitudinal');
-        const canvasLat = document.getElementById('gaugeLateral');
-        const ctxLong = canvasLong.getContext('2d');
-        const ctxLat = canvasLat.getContext('2d');
-
-        function drawGauge(ctx, canvas, value, maxVal, leftLabel, rightLabel) {
-            const w = canvas.width;
-            const h = canvas.height;
-            const cx = w / 2;
-            const cy = h - 10;
-            const radius = Math.min(cx - 10, h - 20);
-
-            ctx.clearRect(0, 0, w, h);
-
-            // Background arc
-            ctx.beginPath();
-            ctx.arc(cx, cy, radius, Math.PI, 0, false);
-            ctx.lineWidth = 12;
-            ctx.strokeStyle = '#2a2a4a';
-            ctx.stroke();
-
-            // Value arc
-            const normalized = Math.max(-1, Math.min(1, value / maxVal));
-            const midAngle = Math.PI + (Math.PI / 2);
-            const endAngle = midAngle + (normalized * Math.PI / 2);
-
-            ctx.beginPath();
-            if (normalized >= 0) {
-                ctx.arc(cx, cy, radius, midAngle, endAngle, false);
-            } else {
-                ctx.arc(cx, cy, radius, endAngle, midAngle, false);
-            }
-            ctx.lineWidth = 12;
-            ctx.lineCap = 'round';
-
-            const abv = Math.abs(normalized);
-            let arcColor = '#00e676';
-            if (abv > 0.7) arcColor = '#ff5252';
-            else if (abv > 0.4) arcColor = '#ffeb3b';
-            ctx.strokeStyle = arcColor;
-            ctx.stroke();
-
-            // Needle
-            const needleAngle = Math.PI + ((normalized + 1) / 2) * Math.PI;
-            const needleLen = radius - 15;
-            const nx = cx + Math.cos(needleAngle) * needleLen;
-            const ny = cy + Math.sin(needleAngle) * needleLen;
-
-            ctx.beginPath();
-            ctx.moveTo(cx, cy);
-            ctx.lineTo(nx, ny);
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#fff';
-            ctx.stroke();
-
-            // Center dot
-            ctx.beginPath();
-            ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-            ctx.fillStyle = '#fff';
-            ctx.fill();
-
-            // Labels
-            ctx.font = '10px sans-serif';
-            ctx.fillStyle = '#888';
-            ctx.textAlign = 'left';
-            ctx.fillText(leftLabel, 5, cy + 2);
-            ctx.textAlign = 'right';
-            ctx.fillText(rightLabel, w - 5, cy + 2);
-        }
-
-        function updateGauges() {
-            drawGauge(ctxLong, canvasLong, currentLongG, 1, 'Brake', 'Accel');
-            drawGauge(ctxLat, canvasLat, currentLatG, 1, 'Left', 'Right');
-        }
-
-        function updateScoreDisplay() {
-            scoreDisplay.textContent = Math.round(score);
-            scoreDisplay.className = 'score-display ' +
-                (score >= 70 ? 'score-good' : score >= 40 ? 'score-ok' : 'score-bad');
-        }
-
-        // ==================== MOTION HANDLING ====================
-        function handleMotion(event) {
-            if (!running) return;
-
-            const now = performance.now();
-            const dt = prevTime ? (now - prevTime) / 1000 : 0.016;  // Default ~60Hz
-            prevTime = now;
-
-            let ax, ay, az;
-
-            // Get acceleration data - prefer linear acceleration, fall back to including gravity
-            if (event.acceleration && event.acceleration.x !== null) {
-                ax = event.acceleration.x || 0;
-                ay = event.acceleration.y || 0;
-                az = event.acceleration.z || 0;
-            } else if (event.accelerationIncludingGravity) {
-                ax = (event.accelerationIncludingGravity.x || 0);
-                ay = (event.accelerationIncludingGravity.y || 0);
-                az = (event.accelerationIncludingGravity.z || 0);
-            } else {
-                return;
-            }
-
-            // During calibration, collect samples but don't process
-            if (calibrating) {
-                processCalibrationSample(ax, ay, az);
-                return;
-            }
-
-            // Store raw phone values for debug (in g)
-            rawPhoneX = ax / G;
-            rawPhoneY = ay / G;
-            rawPhoneZ = az / G;
-
-            // Transform to car coordinates using calibration
-            const carCoords = transformToCarCoords(ax, ay);
-            const carAccelX = carCoords.latG * G;   // Lateral in m/s²
-            const carAccelY = carCoords.longG * G;  // Longitudinal in m/s²
-            const carAccelZ = az;                    // Vertical in m/s²
-
-            // Process through ISO 2631 filters
-            const iso2631 = processISO2631(carAccelX, carAccelY, carAccelZ, dt);
-
-            // Update current values (in g for display)
-            currentLongG = carCoords.longG;
-            currentLatG = carCoords.latG;
-            currentVertG = az / G;
-
-            // Peak tracking (weighted values)
-            const absWeightedLong = Math.abs(iso2631.weightedLong);
-            const absWeightedLat = Math.abs(iso2631.weightedLat);
-            const absWeightedVert = Math.abs(iso2631.weightedVert);
-
-            if (absWeightedLong > peakLong) peakLong = absWeightedLong;
-            if (absWeightedLat > peakLat) peakLat = absWeightedLat;
-            if (absWeightedVert > peakVert) peakVert = absWeightedVert;
-
-            // Calculate comfort score from VDV
-            score = calculateComfortScore(iso2631.vdvTotal);
-
-            // Record time series at 10Hz
-            const nowMs = Date.now();
-            if (nowMs - lastTimeSeriesSample >= TIMESERIES_INTERVAL) {
-                timeSeries.push({
-                    t: nowMs - tripStart,
-                    longG: currentLongG.toFixed(3),
-                    latG: currentLatG.toFixed(3),
-                    vertG: currentVertG.toFixed(3),
-                    wLong: iso2631.weightedLong.toFixed(3),
-                    wLat: iso2631.weightedLat.toFixed(3),
-                    wVert: iso2631.weightedVert.toFixed(3),
-                    vdv: iso2631.vdvTotal.toFixed(4),
-                    rawX: rawPhoneX.toFixed(3),
-                    rawY: rawPhoneY.toFixed(3),
-                    rawZ: rawPhoneZ.toFixed(3)
-                });
-                lastTimeSeriesSample = nowMs;
-
-                // Log comfort category changes
-                const category = getComfortCategory(iso2631.vdvTotal);
-                const prevCategory = tripEvents.length > 0 ?
-                    getComfortCategory(parseFloat(tripEvents[tripEvents.length - 1].vdv || 0)) : 'Not uncomfortable';
-                if (category !== prevCategory && category !== 'Not uncomfortable') {
-                    logEvent('Comfort: ' + category + ' (VDV: ' + iso2631.vdvTotal.toFixed(2) + ')', 'comfort');
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="recorder.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    const $ = id => document.getElementById(id);
+    const store = HMDRecorder.store;
+
+    // ==================== SETTINGS ====================
+    const settings = {
+        get name() { return localStorage.getItem('hmd.name') || ''; },
+        set name(v) { localStorage.setItem('hmd.name', v.trim()); },
+        get hideEnds() { return localStorage.getItem('hmd.hideEnds') !== 'false'; },
+        set hideEnds(v) { localStorage.setItem('hmd.hideEnds', v ? 'true' : 'false'); },
+        get introSeen() { return localStorage.getItem('hmd.introSeen') === 'true'; },
+        set introSeen(v) { localStorage.setItem('hmd.introSeen', v ? 'true' : 'false'); }
+    };
+    const HIDE_ENDS_M = 300;
+
+    // ==================== HELPERS ====================
+    function fmtDuration(ms) {
+        const s = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+        return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0') : m + ':' + String(sec).padStart(2, '0');
+    }
+    function fmtMinutes(ms) {
+        const m = Math.round(ms / 60000);
+        if (m < 1) return '<1 min';
+        return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+    }
+    function fmtKm(m) { return (m / 1000).toFixed(m < 10000 ? 1 : 0); }
+    function fmtDate(iso) {
+        const d = new Date(iso);
+        const today = new Date();
+        const yest = new Date(Date.now() - 86400000);
+        const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (d.toDateString() === today.toDateString()) return 'Today, ' + time;
+        if (d.toDateString() === yest.toDateString()) return 'Yesterday, ' + time;
+        return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time;
+    }
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    const PHONE_LABELS = { 'mount-solid': 'Solid mount', 'mount-wobbly': 'Wobbly mount', hand: 'In a hand', loose: 'Loose', pocket: 'Pocket or bag' };
+
+    let toastTimer = null;
+    function toast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
+    }
+
+    function chip(label, state) {
+        return `<span class="chip ${state || ''}">${esc(label)}</span>`;
+    }
+
+    function showScreen(name) {
+        for (const s of ['Home', 'Recording', 'Detail']) $('screen' + s).hidden = s !== name;
+        window.scrollTo(0, 0);
+    }
+
+    // ==================== STEADINESS ====================
+    // High-pass the gyro (removing the car's own, slower turning) and take a
+    // running RMS: what's left is the phone moving relative to the car.
+    function createSteadiness() {
+        const ema = [0, 0, 0];
+        let msq = 0;
+        return {
+            update(r) {
+                if (!r || r.alpha === null || r.alpha === undefined) return null;
+                const v = [r.alpha, r.beta, r.gamma];
+                let sum = 0;
+                for (let i = 0; i < 3; i++) {
+                    ema[i] += (v[i] - ema[i]) * 0.05;
+                    const hp = v[i] - ema[i];
+                    sum += hp * hp;
                 }
-            }
-
-            // Update UI
-            valueLong.textContent = iso2631.weightedLong.toFixed(2) + 'g';
-            valueLat.textContent = iso2631.weightedLat.toFixed(2) + 'g';
-            statJerk.textContent = iso2631.vdvTotal.toFixed(2);  // Show VDV instead of jerk
-            statPeakLong.textContent = peakLong.toFixed(2);
-            statPeakLat.textContent = peakLat.toFixed(2);
-            statEvents.textContent = getComfortCategory(iso2631.vdvTotal).split(' ')[0];  // First word of category
-
-            // Debug display
-            dbgLong.textContent = iso2631.weightedLong.toFixed(3);
-            dbgLat.textContent = iso2631.weightedLat.toFixed(3);
-            dbgRawX.textContent = rawPhoneX.toFixed(3);
-            dbgRawY.textContent = rawPhoneY.toFixed(3);
-            dbgJerk.textContent = iso2631.vdvTotal.toFixed(3);  // VDV
-            dbgPenalty.textContent = getComfortCategory(iso2631.vdvTotal);
-            dbgRate.textContent = iso2631.vdvZ.toFixed(3);  // Vertical VDV
-            dbgSamples.textContent = sampleCount;
-
-            updateScoreDisplay();
-            updateGauges();
-        }
-
-        // ==================== PERMISSIONS ====================
-        async function requestPermission() {
-            if (typeof DeviceMotionEvent !== 'undefined' &&
-                typeof DeviceMotionEvent.requestPermission === 'function') {
-                try {
-                    const perm = await DeviceMotionEvent.requestPermission();
-                    return perm === 'granted';
-                } catch (e) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        function checkSensorSupport() {
-            if (typeof DeviceMotionEvent === 'undefined') {
-                notice.style.display = 'block';
-                return false;
-            }
-            return true;
-        }
-
-        // ==================== TRIP CONTROL ====================
-        function startTrip() {
-            score = 100;
-            peakLong = 0;
-            peakLat = 0;
-            peakVert = 0;
-            currentLongG = 0;
-            currentLatG = 0;
-            currentVertG = 0;
-            prevTime = 0;
-            timeSeries = [];
-            tripEvents = [];
-            lastTimeSeriesSample = 0;
-            debugLog.innerHTML = '';
-
-            // Reset ISO 2631 accumulators
-            vdvAccumX = 0;
-            vdvAccumY = 0;
-            vdvAccumZ = 0;
-            vdvTotal = 0;
-            sampleCount = 0;
-            weightedLongG = 0;
-            weightedLatG = 0;
-            weightedVertG = 0;
-            rmsLong = 0;
-            rmsLat = 0;
-            rmsVert = 0;
-
-            // Initialize filters
-            initializeFilters();
-
-            tripStart = Date.now();
-            running = true;
-
-            debugSection.classList.add('show');
-            updateScoreDisplay();
-            statJerk.textContent = '0.00';  // VDV
-            statPeakLong.textContent = '0.00';
-            statPeakLat.textContent = '0.00';
-            statEvents.textContent = 'Good';  // Comfort category
-            statDuration.textContent = '0:00';
-
-            durationInterval = setInterval(updateDuration, 1000);
-
-            window.addEventListener('devicemotion', handleMotion);
-
-            // Start calibration
-            startCalibration();
-
-            // Auto-skip calibration after timeout if not enough samples
-            setTimeout(() => {
-                if (calibrating) {
-                    skipCalibration();
-                }
-            }, CALIBRATION_DURATION + 1000);
-
-            logEvent('Trip started (ISO 2631 scoring)', 'start');
-        }
-
-        function stopTrip() {
-            running = false;
-            calibrating = false;
-            window.removeEventListener('devicemotion', handleMotion);
-            clearInterval(durationInterval);
-
-            btnTrip.textContent = 'Start Trip';
-            btnTrip.classList.remove('active', 'calibrating');
-            flagControls.style.display = 'none';
-            calibrationNotice.classList.remove('show');
-            debugSection.classList.remove('show');
-
-            const duration = Date.now() - tripStart;
-            const comfortCategory = getComfortCategory(vdvTotal);
-            logEvent('Trip ended - Score: ' + Math.round(score) + ' (' + comfortCategory + ')', 'end');
-
-            // Save to unified trip log
-            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
-            trips.unshift({
-                id: Date.now(),
-                date: new Date().toISOString(),
-                duration: duration,
-                score: Math.round(score),
-                // ISO 2631 metrics
-                vdvTotal: vdvTotal.toFixed(3),
-                vdvX: Math.pow(vdvAccumX, 0.25).toFixed(3),
-                vdvY: Math.pow(vdvAccumY, 0.25).toFixed(3),
-                vdvZ: Math.pow(vdvAccumZ, 0.25).toFixed(3),
-                comfortCategory: comfortCategory,
-                peakLong: peakLong.toFixed(2),
-                peakLat: peakLat.toFixed(2),
-                peakVert: peakVert.toFixed(2),
-                calibrated: isCalibrated,
-                events: tripEvents,
-                timeSeries: timeSeries
-            });
-
-            // Keep last 20 trips (with time series, storage is larger)
-            if (trips.length > 20) trips.length = 20;
-            localStorage.setItem('driverTripLog', JSON.stringify(trips));
-
-            renderTripLog();
-            tripStart = null;
-        }
-
-        btnTrip.addEventListener('click', async () => {
-            if (!running) {
-                if (!checkSensorSupport()) return;
-                const granted = await requestPermission();
-                if (!granted) {
-                    alert('Motion sensor permission denied. Please allow access in your browser settings.');
-                    return;
-                }
-                startTrip();
-            } else {
-                stopTrip();
-            }
-        });
-
-        // ==================== FEEDBACK SYSTEM ====================
-        function flagFeedback(type) {
-            const nowMs = Date.now();
-            const elapsed = tripStart ? formatDuration(nowMs - tripStart) : '?';
-
-            // Get recent time series data (last 5 seconds)
-            const recentWindow = 5000;
-            const recentTimeSeries = timeSeries.filter(s => s.t > (nowMs - tripStart - recentWindow));
-
-            // Get recent events (last 10 seconds)
-            const recentEvents = tripEvents.filter(e => e.time > nowMs - 10000);
-
-            const entry = {
-                time: nowMs,
-                elapsed: elapsed,
-                type: type,
-                longG: currentLongG.toFixed(3),
-                latG: currentLatG.toFixed(3),
-                vertG: currentVertG.toFixed(3),
-                vdvTotal: vdvTotal.toFixed(3),
-                comfortCategory: getComfortCategory(vdvTotal),
-                score: Math.round(score),
-                peakLong: peakLong.toFixed(3),
-                peakLat: peakLat.toFixed(3),
-                peakVert: peakVert.toFixed(3),
-                // Context: what was happening when user flagged
-                recentTimeSeries: recentTimeSeries,
-                recentEvents: recentEvents
-            };
-
-            // Add to current trip events
-            const typeLabel = type === 'over-penalized' ? 'Over-penalized' :
-                             type === 'under-penalized' ? 'Under-penalized' : 'Felt Smooth';
-            tripEvents.push({
-                time: nowMs,
-                elapsed: elapsed,
-                type: 'feedback-' + type.split('-')[0],
-                message: 'User feedback: ' + typeLabel,
-                longG: currentLongG.toFixed(3),
-                latG: currentLatG.toFixed(3),
-                vertG: currentVertG.toFixed(3),
-                vdv: vdvTotal.toFixed(3)
-            });
-
-            // Also save to separate feedback store for ML training
-            const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
-            feedback.push(entry);
-            localStorage.setItem('driverFeedback', JSON.stringify(feedback));
-
-            flagConfirm.textContent = 'Flagged: ' + typeLabel + ' at ' + elapsed;
-            flagConfirm.style.display = 'block';
-            setTimeout(() => { flagConfirm.style.display = 'none'; }, 2000);
-
-            logEvent('Feedback: ' + typeLabel, 'feedback-' + type.split('-')[0]);
-        }
-
-        btnOverPenalized.addEventListener('click', () => flagFeedback('over-penalized'));
-        btnUnderPenalized.addEventListener('click', () => flagFeedback('under-penalized'));
-        btnSmooth.addEventListener('click', () => flagFeedback('smooth'));
-
-        // ==================== TRIP LOG RENDERING ====================
-        function renderTripLog() {
-            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
-            if (trips.length === 0) {
-                triplogItems.innerHTML = '<p style="color:#666; font-size:0.8rem; padding:8px 0;">No trips yet. Start a trip to begin recording.</p>';
-                return;
-            }
-
-            triplogItems.innerHTML = trips.map((trip, idx) => {
-                const d = new Date(trip.date);
-                const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const durStr = formatDuration(trip.duration);
-                const scoreClass = trip.score >= 70 ? 'score-good' : trip.score >= 40 ? 'score-ok' : 'score-bad';
-                const calibratedBadge = trip.calibrated ?
-                    '<span style="font-size:0.6rem;color:#4caf50;">calibrated</span>' :
-                    '<span style="font-size:0.6rem;color:#ff9800;">uncalibrated</span>';
-
-                // Get comfort category - use stored value or calculate from VDV
-                const comfortCategory = trip.comfortCategory ||
-                    (trip.vdvTotal ? getComfortCategory(parseFloat(trip.vdvTotal)) : 'N/A');
-
-                // Render events timeline
-                let eventsHtml = '';
-                if (trip.events && trip.events.length > 0) {
-                    eventsHtml = '<div class="event-timeline">' + trip.events.map(ev => {
-                        const eventClass = ev.type === 'comfort' ? 'event-harsh' :
-                                          ev.type === 'feedback-over' ? 'event-feedback-over' :
-                                          ev.type === 'feedback-under' ? 'event-feedback-under' :
-                                          ev.type === 'feedback-smooth' ? 'event-feedback-smooth' :
-                                          ev.type === 'start' ? 'event-start' :
-                                          ev.type === 'end' ? 'event-end' : '';
-                        return `<div class="event-item ${eventClass}">
-                            <span class="event-time">${ev.elapsed}</span>
-                            <span class="event-type">${ev.message}</span>
-                            <span class="event-detail">${ev.vdv ? 'VDV:' + ev.vdv : 'longG:' + ev.longG + ' latG:' + ev.latG}</span>
-                        </div>`;
-                    }).join('') + '</div>';
-                }
-
-                return `<div class="trip-card" data-trip-id="${trip.id}">
-                    <div class="trip-card-header" onclick="toggleTripCard(${trip.id})">
-                        <div>
-                            <div class="trip-date">${dateStr} ${calibratedBadge}</div>
-                            <div class="trip-duration">${durStr} &middot; ${comfortCategory}</div>
-                        </div>
-                        <div class="trip-score ${scoreClass}">${trip.score}</div>
-                    </div>
-                    <div class="trip-card-body" id="trip-body-${trip.id}">
-                        <div class="trip-stats">
-                            <div class="trip-stat">
-                                <div class="trip-stat-value">${trip.vdvTotal || trip.totalPenalty || '0'}</div>
-                                <div class="trip-stat-label">VDV Total</div>
-                            </div>
-                            <div class="trip-stat">
-                                <div class="trip-stat-value">${trip.peakLong}g</div>
-                                <div class="trip-stat-label">Peak Long</div>
-                            </div>
-                            <div class="trip-stat">
-                                <div class="trip-stat-value">${trip.peakLat}g</div>
-                                <div class="trip-stat-label">Peak Lat</div>
-                            </div>
-                        </div>
-                        <div style="font-size:0.7rem;color:#666;margin-bottom:8px;">
-                            ${trip.timeSeries ? trip.timeSeries.length : 0} samples &middot; ISO 2631 scoring
-                            <button class="btn-small" style="margin-left:8px" onclick="copyTripSummary(${trip.id}); event.stopPropagation();">Copy Summary</button>
-                        </div>
-                        ${eventsHtml}
-                    </div>
-                </div>`;
-            }).join('');
-        }
-
-        window.toggleTripCard = function(tripId) {
-            const body = document.getElementById('trip-body-' + tripId);
-            if (body) {
-                body.classList.toggle('open');
+                msq += (sum - msq) * 0.02;
+                return Math.sqrt(msq);
             }
         };
+    }
+    const STEADY_OK = 4, STEADY_WOBBLY = 12;   // deg/s; first guesses, tune from data
+    function steadinessLevel(rms) {
+        if (rms === null) return { label: 'No gyroscope', cls: '', pct: 0 };
+        if (rms < STEADY_OK) return { label: 'Steady', cls: 'ok', pct: 100 - rms / STEADY_WOBBLY * 60 };
+        if (rms < STEADY_WOBBLY) return { label: 'A bit wobbly', cls: 'warn', pct: 100 - rms / STEADY_WOBBLY * 60 };
+        return { label: 'Moving a lot', cls: 'bad', pct: Math.max(6, 40 - (rms - STEADY_WOBBLY)) };
+    }
 
-        window.copyTripSummary = function(tripId) {
-            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
-            const trip = trips.find(t => t.id === tripId);
-            if (!trip) return;
+    // ==================== RECORDING ====================
+    let rec = null;
 
-            const d = new Date(trip.date);
-            const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    async function requestMotionPermission() {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            try { return (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch (e) { return false; }
+        }
+        return typeof DeviceMotionEvent !== 'undefined';
+    }
 
-            // Build a clean summary
-            let summary = `Driver Score Trip (ISO 2631) - ${dateStr}\n`;
-            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-            summary += `Score: ${trip.score} | Duration: ${formatDuration(trip.duration)} | ${trip.calibrated ? 'Calibrated' : 'Uncalibrated'}\n`;
-            summary += `Comfort: ${trip.comfortCategory || 'N/A'}\n`;
-            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-            summary += `ISO 2631 Vibration Dose Values:\n`;
-            summary += `  VDV Total: ${trip.vdvTotal || 'N/A'} m/s^1.75\n`;
-            summary += `  VDV X (Long): ${trip.vdvX || 'N/A'}\n`;
-            summary += `  VDV Y (Lat): ${trip.vdvY || 'N/A'}\n`;
-            summary += `  VDV Z (Vert): ${trip.vdvZ || 'N/A'}\n`;
-            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-            summary += `Peak Weighted Accelerations:\n`;
-            summary += `  Long: ${trip.peakLong}g | Lat: ${trip.peakLat}g | Vert: ${trip.peakVert || 'N/A'}g\n`;
-            summary += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-            summary += `Event Timeline:\n`;
+    function onMotion(event) {
+        if (!rec || !rec.recorder) return;
+        const t = performance.now() - rec.perfStart;
+        rec.recorder.addMotion(event, t);
+        rec.eventsThisSecond++;
+        rec.steadyRms = rec.steadiness.update(event.rotationRate);
+    }
 
-            if (trip.events && trip.events.length > 0) {
-                for (const ev of trip.events) {
-                    summary += `${ev.elapsed} ${ev.message} [VDV:${ev.vdv || 'N/A'}]\n`;
-                }
-            } else {
-                summary += '(no events)\n';
-            }
+    function onVisibility() {
+        if (!rec) return;
+        if (document.visibilityState === 'hidden') {
+            rec.hiddenAt = Date.now();
+        } else if (rec.hiddenAt) {
+            rec.missingMs += Date.now() - rec.hiddenAt;
+            rec.hiddenAt = null;
+            $('gapBanner').textContent = 'Recording paused for ' + fmtDuration(rec.missingMs) +
+                ' while the screen was off or another app was open. Keep this page on screen.';
+            $('gapBanner').hidden = false;
+        }
+    }
 
-            navigator.clipboard.writeText(summary).then(() => {
-                alert('Trip summary copied to clipboard!');
-            }).catch(() => {
-                prompt('Copy this summary:', summary);
-            });
+    function onBeforeUnload(e) {
+        if (rec) { e.preventDefault(); e.returnValue = ''; }
+    }
+
+    async function startDrive() {
+        // Must come first: iOS only shows the permission prompt during the tap
+        const ok = await requestMotionPermission();
+        if (!ok) {
+            alert('Motion sensor access was denied. Allow it in your browser settings and try again.');
+            return;
+        }
+        const perfStart = performance.now();
+        const id = Date.now();
+        rec = {
+            id, perfStart, startedMs: id,
+            eventsThisSecond: 0, hz: 0, steadyRms: null,
+            steadiness: createSteadiness(),
+            rough: 0, missingMs: 0, hiddenAt: null,
+            recorder: null, timer: null, stopArmed: null
         };
+        $('gapBanner').hidden = true;
+        $('roughCount').textContent = 'Passengers: tap when something feels harsh';
+        $('btnStop').textContent = 'Stop';
+        $('btnStop').classList.remove('confirm');
+        $('recChips').innerHTML = '';
+        showScreen('Recording');
 
-        triplogHeader.addEventListener('click', () => {
-            const open = triplogList.classList.toggle('open');
-            triplogToggle.textContent = open ? 'Hide' : 'Show';
+        try {
+            rec.recorder = await HMDRecorder.startRecording(id, perfStart);
+        } catch (e) {
+            rec = null;
+            showScreen('Home');
+            alert('Could not start recording: ' + e.message);
+            return;
+        }
+        window.addEventListener('devicemotion', onMotion);
+        document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('beforeunload', onBeforeUnload);
+        rec.timer = setInterval(tick, 1000);
+        tick();
+    }
+
+    function tick() {
+        if (!rec || !rec.recorder) return;
+        rec.hz = rec.eventsThisSecond;
+        rec.eventsThisSecond = 0;
+        const meta = rec.recorder.meta;
+        $('recElapsed').textContent = fmtDuration(Date.now() - rec.startedMs);
+        $('recDistance').textContent = fmtKm(meta.distanceM || 0);
+
+        const fix = rec.recorder.lastFix;
+        const fresh = fix && performance.now() - fix.at < 5000;
+        $('recSpeed').textContent = fresh && fix.speed !== null && !Number.isNaN(fix.speed) ? Math.round(fix.speed * 3.6) : '–';
+
+        const chips = [];
+        chips.push(rec.hz >= 30 ? chip('Motion ' + rec.hz + ' Hz', 'ok') : rec.hz > 0 ? chip('Motion ' + rec.hz + ' Hz', 'warn') : chip('No motion data', 'bad'));
+        if (meta.gpsStatus === 'active' && fresh) chips.push(chip('GPS ±' + Math.round(fix.acc) + ' m', fix.acc <= 30 ? 'ok' : 'warn'));
+        else if (String(meta.gpsStatus).startsWith('error') || meta.gpsStatus === 'unsupported') chips.push(chip('GPS off', 'bad'));
+        else chips.push(chip('GPS searching…', 'warn'));
+        chips.push(meta.wakeLock === 'active' ? chip('Screen stays on', 'ok') : chip('Screen may lock', 'warn'));
+        $('recChips').innerHTML = chips.join('');
+
+        const lvl = steadinessLevel(rec.steadyRms);
+        $('steadyLabel').textContent = lvl.label;
+        $('steadyFill').style.width = lvl.pct + '%';
+        $('steadyFill').style.background = lvl.cls === 'ok' ? 'var(--ok)' : lvl.cls === 'warn' ? 'var(--warn)' : 'var(--record)';
+    }
+
+    $('btnRough').addEventListener('click', () => {
+        if (!rec || !rec.recorder) return;
+        rec.rough++;
+        rec.recorder.mark('rough');
+        $('roughCount').textContent = rec.rough + (rec.rough === 1 ? ' moment' : ' moments') + ' marked';
+        const b = $('btnRough');
+        b.classList.add('flash');
+        setTimeout(() => b.classList.remove('flash'), 180);
+        if (navigator.vibrate) navigator.vibrate(30);
+    });
+
+    // Two taps to stop, so a stray tap doesn't end the drive
+    $('btnStop').addEventListener('click', () => {
+        if (!rec || !rec.recorder) return;
+        const b = $('btnStop');
+        if (!rec.stopArmed) {
+            b.textContent = 'Tap again to stop';
+            b.classList.add('confirm');
+            rec.stopArmed = setTimeout(() => {
+                if (!rec) return;
+                rec.stopArmed = null;
+                b.textContent = 'Stop';
+                b.classList.remove('confirm');
+            }, 3000);
+            return;
+        }
+        clearTimeout(rec.stopArmed);
+        stopDrive();
+    });
+
+    async function stopDrive() {
+        const r = rec;
+        rec = null;
+        clearInterval(r.timer);
+        window.removeEventListener('devicemotion', onMotion);
+        document.removeEventListener('visibilitychange', onVisibility);
+        window.removeEventListener('beforeunload', onBeforeUnload);
+        try { await r.recorder.stop(); } catch (e) { console.error(e); }
+        await renderDriveList();
+        showScreen('Home');
+        openRating(r.id, true);
+    }
+
+    // ==================== RATING ====================
+    let ratingId = null;
+    let ratingThenDetail = false;
+    const choice = {};
+
+    function setChoice(group, value) {
+        choice[group] = value;
+        document.querySelectorAll(`#sheetRating [data-group="${group}"] button`).forEach(b => {
+            b.classList.toggle('selected', b.dataset.value === String(value));
         });
+        $('btnRateSave').disabled = !choice.overall;
+    }
 
-        btnExportLog.addEventListener('click', () => {
-            const trips = JSON.parse(localStorage.getItem('driverTripLog') || '[]');
-            const feedback = JSON.parse(localStorage.getItem('driverFeedback') || '[]');
-            const exportData = {
-                exportDate: new Date().toISOString(),
-                trips: trips,
-                feedback: feedback
-            };
-            const text = JSON.stringify(exportData, null, 2);
-            navigator.clipboard.writeText(text).then(() => {
-                btnExportLog.textContent = 'Copied!';
-                setTimeout(() => { btnExportLog.textContent = 'Export All Data'; }, 1500);
-            }).catch(() => {
-                // Fallback: download as file
-                const blob = new Blob([text], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'driver-score-export.json';
-                a.click();
-                URL.revokeObjectURL(url);
-            });
+    document.querySelectorAll('#sheetRating .choice-row').forEach(row => {
+        row.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            const g = row.dataset.group;
+            setChoice(g, g === 'overall' ? Number(b.dataset.value) : b.dataset.value);
         });
+    });
 
-        btnClearLog.addEventListener('click', () => {
-            if (confirm('Clear all trip data and feedback? This cannot be undone.')) {
-                localStorage.removeItem('driverTripLog');
-                localStorage.removeItem('driverFeedback');
-                renderTripLog();
+    async function openRating(id, thenDetail) {
+        ratingId = id;
+        ratingThenDetail = !!thenDetail;
+        const meta = await store.getTrip(id);
+        const r = (meta && meta.rating) || {};
+        for (const k of Object.keys(choice)) delete choice[k];
+        document.querySelectorAll('#sheetRating .choice-row button').forEach(b => b.classList.remove('selected'));
+        $('btnRateSave').disabled = true;
+        if (r.overall) setChoice('overall', r.overall);
+        const phone = r.phone || localStorage.getItem('hmd.lastPhone');
+        if (phone) setChoice('phone', phone);
+        $('ratingComment').value = r.comment || '';
+        $('sheetRating').hidden = false;
+        $('sheetRating').scrollTop = 0;
+    }
+
+    $('btnRateLater').addEventListener('click', () => {
+        $('sheetRating').hidden = true;
+        const id = ratingId;
+        ratingId = null;
+        if (ratingThenDetail) openDetail(id);
+    });
+
+    $('btnRateSave').addEventListener('click', async () => {
+        if (!choice.overall || ratingId === null) return;
+        const rating = {
+            overall: choice.overall,
+            phone: choice.phone || null,
+            comment: $('ratingComment').value.trim(),
+            ratedBy: settings.name || null
+        };
+        if (rating.phone) localStorage.setItem('hmd.lastPhone', rating.phone);
+        try {
+            await store.saveRating(ratingId, rating);
+        } catch (e) {
+            alert('Could not save rating: ' + e.message);
+            return;
+        }
+        $('sheetRating').hidden = true;
+        const id = ratingId;
+        ratingId = null;
+        await renderDriveList();
+        if (ratingThenDetail || !$('screenDetail').hidden) openDetail(id);
+    });
+
+    // ==================== DRIVE LIST ====================
+    function driveDurationMs(meta) {
+        return meta.endedAt ? Date.parse(meta.endedAt) - Date.parse(meta.startedAt) : 0;
+    }
+
+    async function renderDriveList() {
+        let trips = [];
+        try { trips = await store.listTrips(); } catch (e) { console.warn('IndexedDB unavailable', e); }
+        if (rec) trips = trips.filter(t => t.id !== rec.id);
+
+        const unsent = trips.filter(t => t.rating && !t.sentAt);
+        const sendBtn = $('btnSendUnsent');
+        sendBtn.hidden = unsent.length === 0;
+        sendBtn.textContent = 'Send ' + unsent.length + (unsent.length === 1 ? ' drive' : ' drives');
+
+        if (trips.length === 0) {
+            $('driveList').innerHTML = '<div class="card empty">No drives yet. Press Start when you set off.</div>';
+            return;
+        }
+        $('driveList').innerHTML = trips.map(t => {
+            const dur = driveDurationMs(t);
+            const meta = [];
+            if (dur) meta.push(fmtMinutes(dur));
+            if (t.distanceM) meta.push(fmtKm(t.distanceM) + ' km');
+            if (!t.endedAt) meta.push('didn\'t finish cleanly');
+            const pill = t.rating ? `<span class="pill pill-rating">${t.rating.overall}/10</span>` : '<span class="pill pill-rate">Rate</span>';
+            const sent = t.sentAt ? '<span class="sent yes">✓ Sent</span>' : t.rating ? '<span class="sent">Not sent</span>' : '';
+            return `<button class="card drive" data-id="${t.id}" data-rated="${t.rating ? 1 : 0}">
+                <div class="drive-main">
+                    <div class="drive-date">${esc(fmtDate(t.startedAt))}</div>
+                    <div class="drive-meta">${esc(meta.join(' · ') || 'No data')}</div>
+                </div>
+                <div class="drive-side">${pill}${sent}</div>
+            </button>`;
+        }).join('');
+    }
+
+    $('driveList').addEventListener('click', e => {
+        const card = e.target.closest('.drive');
+        if (!card) return;
+        const id = Number(card.dataset.id);
+        if (card.dataset.rated === '0') openRating(id, true);
+        else openDetail(id);
+    });
+
+    // ==================== SENDING ====================
+    // Building the files is async, and iOS may then refuse to open the share
+    // sheet because the tap was "too long ago". If so, ask for one more tap.
+    async function sendDrives(ids, button) {
+        const label = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Preparing…';
+        let files;
+        try {
+            files = [];
+            for (const id of ids) {
+                const drive = await HMDRecorder.buildDriveExport(id, { hideRouteEndsM: settings.hideEnds ? HIDE_ENDS_M : 0 });
+                files.push(await HMDRecorder.driveToFile(drive));
             }
-        });
+        } catch (e) {
+            alert('Could not prepare drive data: ' + e.message);
+            button.disabled = false;
+            button.textContent = label;
+            return;
+        }
+        button.disabled = false;
+        button.textContent = label;
+        await deliver(ids, files, button, label);
+    }
 
-        // ==================== INIT ====================
-        renderTripLog();
-        updateGauges();
-        updateScoreDisplay();
-        checkSensorSupport();
-    </script>
+    async function deliver(ids, files, button, label) {
+        let how;
+        try { how = await HMDRecorder.shareOrDownload(files); } catch (e) { how = 'error'; }
+        if (how === 'needs-tap') {
+            button.textContent = 'Ready: tap to send';
+            const again = async e => {
+                e.preventDefault();   // stops the button's normal handler re-preparing
+                button.removeEventListener('click', again, true);
+                button.textContent = label;
+                await deliver(ids, files, button, label);
+            };
+            button.addEventListener('click', again, true);
+            return;
+        }
+        if (how === 'shared' || how === 'downloaded') {
+            await store.markSent(ids);
+            toast(how === 'shared' ? 'Sent, thanks!' : 'Downloaded. Now send the file on.');
+            await renderDriveList();
+            if (!$('screenDetail').hidden && detailId !== null) openDetail(detailId);
+        }
+    }
+
+    $('btnSendUnsent').addEventListener('click', async e => {
+        if (e.defaultPrevented) return;
+        const trips = await store.listTrips();
+        const ids = trips.filter(t => t.rating && !t.sentAt).map(t => t.id);
+        if (ids.length) sendDrives(ids, $('btnSendUnsent'));
+    });
+
+    // ==================== DETAIL ====================
+    let detailId = null;
+
+    function analyseDrive(drive) {
+        const t = drive.motion.t;
+        const n = t.length;
+        const durS = n > 1 ? (t[n - 1] - t[0]) / 1000 : 0;
+        let missingMs = 0;
+        for (let i = 1; i < n; i++) {
+            const gap = t[i] - t[i - 1];
+            if (gap > 1000) missingMs += gap;
+        }
+        const hz = durS > 0 ? (n - 1) / durS : 0;
+        const hasGyro = drive.motion.rx.some(v => v !== null);
+
+        // Share of time the phone was steady, using the same measure as the live display
+        let steadyFrac = null;
+        if (hasGyro) {
+            const s = createSteadiness();
+            let steady = 0, counted = 0;
+            for (let i = 0; i < n; i++) {
+                const rms = s.update({ alpha: drive.motion.rx[i], beta: drive.motion.ry[i], gamma: drive.motion.rz[i] });
+                if (rms === null || i < 60) continue;
+                counted++;
+                if (rms < STEADY_WOBBLY) steady++;
+            }
+            steadyFrac = counted ? steady / counted : null;
+        }
+
+        const speeds = drive.gps.filter(p => p.speed !== null && p.acc !== null && p.acc <= 50);
+        const accs = drive.gps.map(p => p.acc).filter(a => a !== null).sort((a, b) => a - b);
+        const medianAcc = accs.length ? accs[Math.floor(accs.length / 2)] : null;
+        const topSpeed = speeds.reduce((m, p) => Math.max(m, p.speed), 0);
+        const rough = drive.marks.filter(m => m.type === 'rough');
+        return { n, durS, missingMs, hz, hasGyro, steadyFrac, speeds, medianAcc, topSpeed, rough };
+    }
+
+    function qualityItems(drive, a) {
+        const items = [];
+        const add = (level, text) => items.push({ level, text });
+        if (a.n === 0) add('bad', 'No motion data recorded');
+        else if (a.hz >= 30) add('ok', 'Motion sensors: ' + Math.round(a.hz) + ' readings a second');
+        else add('warn', 'Motion sensors: only ' + Math.round(a.hz) + ' readings a second');
+        if (a.n > 0) add(a.hasGyro ? 'ok' : 'warn', a.hasGyro ? 'Gyroscope recorded' : 'No gyroscope on this phone');
+        if (a.missingMs > 0) add('warn', fmtDuration(a.missingMs) + ' missing (screen off or another app open)');
+        else if (a.n > 0) add('ok', 'No gaps');
+        if (drive.gps.length === 0) add('warn', 'No GPS (permission denied or no signal)');
+        else add(a.medianAcc !== null && a.medianAcc <= 30 ? 'ok' : 'warn', 'GPS: ' + drive.gps.length + ' fixes, typically ±' + Math.round(a.medianAcc) + ' m');
+        if (a.steadyFrac !== null) {
+            const pct = Math.round(a.steadyFrac * 100);
+            add(pct >= 80 ? 'ok' : 'warn', 'Phone steady ' + pct + '% of the time');
+        }
+        if (!drive.complete) add('warn', 'Recording didn\'t finish cleanly (page closed or crashed)');
+        return items;
+    }
+
+    function drawSpeedChart(canvas, drive, a) {
+        const dpr = window.devicePixelRatio || 1;
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        const css = getComputedStyle(document.documentElement);
+        const color = name => css.getPropertyValue(name).trim();
+
+        const total = Math.max(drive.durationMs, 1);
+        const maxKmh = Math.max(30, Math.ceil(a.topSpeed * 3.6 / 10) * 10);
+        const padL = 30, padB = 18, padT = 6;
+        const x = tt => padL + (tt / total) * (w - padL - 4);
+        const y = kmh => padT + (1 - kmh / maxKmh) * (h - padT - padB);
+
+        ctx.font = '10px -apple-system, sans-serif';
+        ctx.fillStyle = color('--muted');
+        ctx.strokeStyle = color('--border');
+        ctx.lineWidth = 1;
+        for (const v of [0, maxKmh / 2, maxKmh]) {
+            ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(w, y(v)); ctx.stroke();
+            ctx.textAlign = 'right'; ctx.fillText(String(Math.round(v)), padL - 6, y(v) + 3);
+        }
+        ctx.textAlign = 'left'; ctx.fillText('0:00', padL, h - 4);
+        ctx.textAlign = 'right'; ctx.fillText(fmtDuration(total), w - 2, h - 4);
+
+        ctx.strokeStyle = color('--rough');
+        ctx.lineWidth = 2;
+        for (const m of a.rough) {
+            ctx.beginPath(); ctx.moveTo(x(m.t), padT); ctx.lineTo(x(m.t), h - padB); ctx.stroke();
+        }
+
+        ctx.strokeStyle = color('--accent');
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        let prevT = null;
+        for (const p of a.speeds) {
+            const px = x(p.t), py = y(p.speed * 3.6);
+            if (prevT === null || p.t - prevT > 10000) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            prevT = p.t;
+        }
+        ctx.stroke();
+    }
+
+    async function openDetail(id) {
+        detailId = id;
+        const meta = await store.getTrip(id);
+        if (!meta) { showScreen('Home'); return; }
+        const drive = await HMDRecorder.buildDriveExport(id);
+        const a = analyseDrive(drive);
+        const dur = driveDurationMs(meta) || drive.durationMs;
+
+        $('detailTitle').textContent = fmtDate(meta.startedAt);
+        $('detailSub').textContent = meta.sentAt ? '✓ Sent ' + fmtDate(meta.sentAt).toLowerCase() : 'Not sent yet';
+
+        const r = meta.rating;
+        $('detailRating').innerHTML = r ? `<div class="card rating-box">
+                <div class="rating-num">${r.overall}<small>/10</small></div>
+                <div class="rating-body">
+                    <div class="muted">${esc([PHONE_LABELS[r.phone], r.ratedBy ? 'rated by ' + r.ratedBy : ''].filter(Boolean).join(' · ') || 'Your rating')}</div>
+                    ${r.comment ? `<div class="comment">${esc(r.comment)}</div>` : ''}
+                </div>
+                <button class="btn btn-sm" id="btnEditRating">Edit</button>
+            </div>` : `<div style="margin-top:14px"><button class="btn btn-primary btn-block" id="btnEditRating">Rate this drive</button></div>`;
+        $('btnEditRating').addEventListener('click', () => openRating(id, false));
+
+        const dist = meta.distanceM || 0;
+        const avg = dur > 0 && dist > 0 ? Math.round(dist / (dur / 1000) * 3.6) : null;
+        const stats = [
+            [fmtDuration(dur), 'Duration'],
+            [dist ? fmtKm(dist) + ' km' : '–', 'Distance'],
+            [a.rough.length, 'Rough taps'],
+            [avg !== null ? avg : '–', 'Avg km/h'],
+            [a.topSpeed ? Math.round(a.topSpeed * 3.6) : '–', 'Top km/h'],
+            [Math.round(a.hz) || '–', 'Readings/s']
+        ];
+        $('detailStats').innerHTML = stats.map(([v, l]) => `<div class="card stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+        $('detailQuality').innerHTML = qualityItems(drive, a).map(q =>
+            `<li class="q-${q.level}"><span class="q-icon">${q.level === 'ok' ? '✓' : q.level === 'warn' ? '!' : '✕'}</span><span>${esc(q.text)}</span></li>`
+        ).join('');
+
+        $('btnDetailSend').textContent = meta.sentAt ? 'Send again' : 'Send drive';
+        showScreen('Detail');
+        $('detailChartCard').hidden = a.speeds.length < 2;
+        if (a.speeds.length >= 2) drawSpeedChart($('detailChart'), drive, a);
+    }
+
+    $('btnBack').addEventListener('click', () => { detailId = null; showScreen('Home'); });
+    $('btnDetailSend').addEventListener('click', async e => {
+        if (e.defaultPrevented || detailId === null) return;
+        const meta = await store.getTrip(detailId);
+        if (!meta.rating && !confirm('This drive isn\'t rated yet. Send it anyway?')) return;
+        sendDrives([detailId], $('btnDetailSend'));
+    });
+    $('btnDetailDelete').addEventListener('click', async () => {
+        if (detailId === null || !confirm('Delete this drive? It can\'t be undone.')) return;
+        await store.deleteTrip(detailId);
+        detailId = null;
+        await renderDriveList();
+        showScreen('Home');
+    });
+
+    // ==================== HOME STATUS ====================
+    function renderHomeChips() {
+        const hasMotion = typeof DeviceMotionEvent !== 'undefined';
+        $('homeChips').innerHTML = [
+            hasMotion ? chip('Motion sensors', 'ok') : chip('No motion sensors', 'bad'),
+            'geolocation' in navigator ? chip('GPS', 'ok') : chip('No GPS', 'warn'),
+            'wakeLock' in navigator ? chip('Keeps screen on', 'ok') : chip('Keep the screen on yourself', 'warn')
+        ].join('');
+        $('sensorNotice').hidden = hasMotion && window.isSecureContext;
+    }
+
+    $('btnStart').addEventListener('click', startDrive);
+
+    // ==================== SETTINGS & INTRO ====================
+    function legacyTrips() {
+        try { return JSON.parse(localStorage.getItem('driverTripLog') || '[]'); } catch (e) { return []; }
+    }
+
+    $('btnSettings').addEventListener('click', () => {
+        $('settingName').value = settings.name;
+        $('settingHideEnds').checked = settings.hideEnds;
+        const legacy = legacyTrips();
+        $('legacySetting').hidden = legacy.length === 0 && !localStorage.getItem('driverFeedback');
+        $('legacyText').textContent = legacy.length + ' trip summaries from the old version of the app (scores and 10 Hz traces, not raw data).';
+        $('sheetSettings').hidden = false;
+    });
+    $('btnSettingsClose').addEventListener('click', () => {
+        settings.name = $('settingName').value;
+        $('sheetSettings').hidden = true;
+    });
+    $('settingHideEnds').addEventListener('change', e => { settings.hideEnds = e.target.checked; });
+    $('btnLegacyExport').addEventListener('click', () => {
+        const data = { exportDate: new Date().toISOString(), trips: legacyTrips(), feedback: JSON.parse(localStorage.getItem('driverFeedback') || '[]') };
+        HMDRecorder.shareOrDownload([new File([JSON.stringify(data)], 'old-trip-summaries.json', { type: 'application/json' })]);
+    });
+    $('btnLegacyDelete').addEventListener('click', () => {
+        if (!confirm('Delete the old trip summaries?')) return;
+        localStorage.removeItem('driverTripLog');
+        localStorage.removeItem('driverFeedback');
+        localStorage.removeItem('lastRatingContext');
+        $('legacySetting').hidden = true;
+    });
+    $('btnDeleteAll').addEventListener('click', async () => {
+        if (!confirm('Delete all drives and ratings on this phone? Send any you want to keep first.')) return;
+        await store.clearAll();
+        await renderDriveList();
+        toast('All drives deleted');
+    });
+    $('btnShowIntro').addEventListener('click', () => {
+        settings.name = $('settingName').value;
+        $('sheetSettings').hidden = true;
+        openIntro();
+    });
+
+    function openIntro() {
+        $('introName').value = settings.name;
+        $('sheetIntro').hidden = false;
+    }
+    $('btnIntroDone').addEventListener('click', () => {
+        settings.name = $('introName').value;
+        settings.introSeen = true;
+        $('sheetIntro').hidden = true;
+    });
+
+    // ==================== INIT ====================
+    renderHomeChips();
+    renderDriveList();
+    if (!settings.introSeen) openIntro();
+})();
+</script>
 </body>
 </html>
