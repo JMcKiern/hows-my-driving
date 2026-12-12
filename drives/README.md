@@ -47,7 +47,7 @@ Agreement metrics:
     "ratedBy": "Sam",                 // name from settings, or null
     "comment": "free text", "ratedAt": "..."
   },
-  "marks": [ { "t": 812.4, "type": "rough" } ],  // rough (passenger tap), page-hidden/visible, wakelock-*, gps-error, stop
+  "marks": [ { "t": 812.4, "type": "page-hidden" } ],  // page-hidden/visible, wakelock-*, gps-error, stop (older files: "rough" passenger taps)
   "distanceM": 12400,
   "routeEndsHiddenM": 300,            // GPS positions this close to the start/end have lat/lon null and "hidden": true
   "motion": {                         // one entry per DeviceMotionEvent, columnar

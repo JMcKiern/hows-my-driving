@@ -17,7 +17,6 @@
             --record: #ff4d5e;
             --ok: #3ecf8e;
             --warn: #f5b942;
-            --rough: #ff9f43;
             --radius: 14px;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -128,14 +127,6 @@
         .steady-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 8px; }
         .steady-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
         .steady-fill { height: 100%; width: 0%; background: var(--ok); border-radius: 4px; transition: width 0.3s, background 0.3s; }
-        .rough-btn {
-            width: 100%; min-height: 92px; border-radius: 18px; margin-top: 4px;
-            background: rgba(255, 159, 67, 0.12); border: 2px solid var(--rough); color: var(--rough);
-            font-size: 1.4rem; font-weight: 700;
-            transition: background 0.15s, transform 0.1s;
-        }
-        .rough-btn small { display: block; font-size: 0.8rem; font-weight: 500; opacity: 0.85; margin-top: 4px; }
-        .rough-btn.flash { background: rgba(255, 159, 67, 0.4); transform: scale(0.98); }
         .stop-btn {
             width: 100%; min-height: 56px; margin-top: 14px; border-radius: 14px;
             background: var(--surface); border: 1px solid var(--border); font-weight: 700; font-size: 1.05rem;
@@ -266,7 +257,7 @@
         <div class="steady-bar"><div class="steady-fill" id="steadyFill"></div></div>
     </div>
 
-    <button class="rough-btn" id="btnRough">Felt rough<small id="roughCount">Optional: tap if something feels harsh</small></button>
+    <p class="hint" style="text-align:center; margin-bottom:6px">Nothing to do until you arrive. Drivers: don't touch the phone.</p>
     <button class="stop-btn" id="btnStop">Stop</button>
 </main>
 
@@ -279,7 +270,7 @@
     <div class="stats" id="detailStats"></div>
     <div class="card chart-card" id="detailChartCard">
         <canvas id="detailChart"></canvas>
-        <div class="chart-legend"><span><i style="background:var(--accent)"></i>Speed (km/h)</span><span><i style="background:var(--rough)"></i>"Felt rough" tap</span></div>
+        <div class="chart-legend"><span><i style="background:var(--accent)"></i>Speed (km/h)</span></div>
     </div>
     <ul class="card quality" id="detailQuality"></ul>
     <div class="detail-actions">
@@ -362,7 +353,7 @@
         <ol class="steps">
             <li><b>Put the phone in a holder</b> if you can, at any angle. In a hand or on a seat is fine too; just say so afterwards.</li>
             <li><b>Press Start and leave this page on screen</b> for the whole drive. If the screen locks or you switch apps, recording pauses.</li>
-            <li><b>Optional:</b> a passenger can tap <i>Felt rough</i> when something feels harsh. No need to catch everything: the rating afterwards matters most. <b>Drivers:</b> don't touch the phone.</li>
+            <li><b>Drivers: don't touch the phone</b> while driving. There's nothing to press until you arrive.</li>
             <li><b>Afterwards, rate the drive</b> from 1 to 10 and send it.</li>
         </ol>
         <div class="card privacy">
@@ -522,12 +513,11 @@
             id, perfStart, startedMs: id,
             eventsThisSecond: 0, hz: 0, steadyRms: null,
             steadiness: createSteadiness(),
-            rough: 0, missingMs: 0, hiddenAt: null,
+            missingMs: 0, hiddenAt: null,
             recorder: null, timer: null, stopArmed: null
         };
         $('gapBanner').hidden = true;
         $('gpsBanner').hidden = true;
-        $('roughCount').textContent = 'Optional: tap if something feels harsh';
         $('btnStop').textContent = 'Stop';
         $('btnStop').classList.remove('confirm');
         $('recChips').innerHTML = '';
@@ -577,17 +567,6 @@
         $('steadyFill').style.width = lvl.pct + '%';
         $('steadyFill').style.background = lvl.cls === 'ok' ? 'var(--ok)' : lvl.cls === 'warn' ? 'var(--warn)' : 'var(--record)';
     }
-
-    $('btnRough').addEventListener('click', () => {
-        if (!rec || !rec.recorder) return;
-        rec.rough++;
-        rec.recorder.mark('rough');
-        $('roughCount').textContent = rec.rough + (rec.rough === 1 ? ' moment' : ' moments') + ' marked';
-        const b = $('btnRough');
-        b.classList.add('flash');
-        setTimeout(() => b.classList.remove('flash'), 180);
-        if (navigator.vibrate) navigator.vibrate(30);
-    });
 
     // Two taps to stop, so a stray tap doesn't end the drive
     $('btnStop').addEventListener('click', () => {
@@ -817,8 +796,7 @@
         const accs = drive.gps.map(p => p.acc).filter(a => a !== null).sort((a, b) => a - b);
         const medianAcc = accs.length ? accs[Math.floor(accs.length / 2)] : null;
         const topSpeed = speeds.reduce((m, p) => Math.max(m, p.speed), 0);
-        const rough = drive.marks.filter(m => m.type === 'rough');
-        return { n, durS, missingMs, hz, hasGyro, steadyFrac, speeds, medianAcc, topSpeed, rough };
+        return { n, durS, missingMs, hz, hasGyro, steadyFrac, speeds, medianAcc, topSpeed };
     }
 
     function qualityItems(drive, a) {
@@ -867,12 +845,6 @@
         ctx.textAlign = 'left'; ctx.fillText('0:00', padL, h - 4);
         ctx.textAlign = 'right'; ctx.fillText(fmtDuration(total), w - 2, h - 4);
 
-        ctx.strokeStyle = color('--rough');
-        ctx.lineWidth = 2;
-        for (const m of a.rough) {
-            ctx.beginPath(); ctx.moveTo(x(m.t), padT); ctx.lineTo(x(m.t), h - padB); ctx.stroke();
-        }
-
         ctx.strokeStyle = color('--accent');
         ctx.lineWidth = 2;
         ctx.lineJoin = 'round';
@@ -913,7 +885,7 @@
         const stats = [
             [fmtDuration(dur), 'Duration'],
             [dist ? fmtKm(dist) + ' km' : '–', 'Distance'],
-            [a.rough.length, 'Rough taps'],
+            [a.steadyFrac !== null ? Math.round(a.steadyFrac * 100) + '%' : '–', 'Steady'],
             [avg !== null ? avg : '–', 'Avg km/h'],
             [a.topSpeed ? Math.round(a.topSpeed * 3.6) : '–', 'Top km/h'],
             [Math.round(a.hz) || '–', 'Readings/s']
