@@ -278,8 +278,7 @@
     <ul class="card quality" id="detailQuality"></ul>
     <div class="detail-actions">
         <button class="btn btn-primary btn-block" id="btnDetailSend">Send drive</button>
-        <button class="btn btn-block" id="btnDetailDone">Done</button>
-        <button class="btn btn-danger btn-block" id="btnDetailDelete" style="margin-top:14px">Delete drive</button>
+        <button class="btn btn-danger btn-block" id="btnDetailDelete">Delete drive</button>
     </div>
 </main>
 
@@ -345,6 +344,7 @@
                 <button class="btn btn-sm btn-danger" id="btnDeleteAll">Delete all drives</button>
             </div>
         </div>
+        <p class="muted" id="appVersion" style="font-size:0.75rem; text-align:center; margin-top:18px"></p>
     </div>
 </div>
 
@@ -372,7 +372,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="recorder.js"></script>
+<!-- The deploy workflow stamps the commit hash in, so a cached recorder.js is never paired with a newer page -->
+<script src="recorder.js?v=__APP_VERSION__"></script>
 <script>
 (function () {
     'use strict';
@@ -914,7 +915,6 @@
 
     const leaveDetail = () => { detailId = null; showScreen('Home'); };
     $('btnBack').addEventListener('click', leaveDetail);
-    $('btnDetailDone').addEventListener('click', leaveDetail);
     $('btnDetailSend').addEventListener('click', async e => {
         if (e.defaultPrevented || detailId === null) return;
         const meta = await store.getTrip(detailId);
@@ -1046,6 +1046,7 @@
     });
 
     // ==================== INIT ====================
+    $('appVersion').textContent = 'App version ' + HMDRecorder.APP_VERSION;
     renderHomeChips();
     renderDriveList();
     if (!settings.introSeen) openIntro();

@@ -194,8 +194,7 @@ function main() {
             ratedBy: drive.rating ? (drive.rating.ratedBy || null) : null,
             phone: drive.rating ? drive.rating.phone : null,
             comment: drive.rating ? drive.rating.comment : '',
-            liveScore: drive.live ? drive.live.score : null,
-            liveVersion: drive.live ? drive.live.version : null,
+            appVersion: drive.appVersion || 'unknown',
             score: s.score,
             vdvX: s.vdvX, vdvY: s.vdvY, vdvZ: s.vdvZ, vdvTotal: s.vdvTotal,
             calibrated: s.calibrated,
@@ -210,26 +209,21 @@ function main() {
     // Per-drive table
     if (opts.verbose || results.length <= 40) {
         console.log(`\nScoring ${scoring.VERSION}: ${results.length} drive(s)\n`);
-        console.log(pad('drive', 22) + pad('set', 8) + lpad('dur', 6) + lpad('rating', 7) + lpad('score', 6) + lpad('live', 6) +
+        console.log(pad('drive', 22) + pad('set', 8) + lpad('dur', 6) + lpad('rating', 7) + lpad('score', 6) +
             lpad('vdvX', 6) + lpad('vdvY', 6) + lpad('vdvZ', 6) + '  ' + pad('phone', 13) + pad('rated by', 10) + 'comment');
         for (const r of results) {
-            const live = r.liveScore === null ? '–' : (r.liveScore === r.score || r.liveVersion !== scoring.VERSION ? String(r.liveScore) : r.liveScore + '!');
             console.log(
                 pad((r.startedAt || '').replace('T', ' ').slice(0, 16) + (r.complete ? '' : '*'), 22) +
                 pad(r.holdout ? 'holdout' : 'tuning', 8) +
                 lpad(fmtDuration(r.durationMs || 0), 6) +
                 lpad(r.rating === null ? '–' : r.rating, 7) +
-                lpad(r.score, 6) + lpad(live, 6) +
+                lpad(r.score, 6) +
                 lpad(fmt(r.vdvX), 6) + lpad(fmt(r.vdvY), 6) + lpad(fmt(r.vdvZ), 6) + '  ' +
                 pad(r.phone || '–', 13) + pad(r.ratedBy || '–', 10) +
                 (r.comment || '').replace(/\s+/g, ' ').slice(0, 60)
             );
         }
         if (results.some(r => !r.complete)) console.log('  * recording did not finish cleanly');
-        if (results.some(r => r.liveScore !== null && r.liveVersion === scoring.VERSION && r.liveScore !== r.score)) {
-            console.log('  ! replayed score differs from the score shown live with the same scoring version');
-            console.log('    (small differences come from rounding in the export; large ones mean replay is not faithful)');
-        }
     }
 
     const all = metrics(results);
