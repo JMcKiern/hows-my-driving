@@ -225,7 +225,10 @@
 
     <section class="hero">
         <div class="chips" id="homeChips"></div>
-        <p class="banner" id="locationNotice" hidden style="margin-top:14px; text-align:left"></p>
+        <div class="banner" id="locationNotice" hidden style="margin-top:14px; text-align:left">
+            <div id="locationNoticeText"></div>
+        </div>
+        <button class="btn btn-sm" id="btnCheckLocation" hidden style="margin-top:12px">Check location</button>
         <button class="start-btn" id="btnStart" aria-label="Start recording">
             <div><div class="dot"></div><div class="label">Start</div></div>
         </button>
@@ -414,8 +417,8 @@
     }
     const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
     const LOCATION_HELP = IS_IOS
-        ? 'Location is blocked, so there\'s no speed or distance. To fix it on iPhone: Settings › Privacy & Security › Location Services › Safari Websites › "While Using the App". Then in Safari tap the "aA" button › Website Settings › Location › Allow, and reload this page.'
-        : 'Location is blocked for this site, so there\'s no speed or distance. Allow location in your browser\'s site settings, then reload this page.';
+        ? 'Location is blocked, so there\'s no speed or distance. To fix it on iPhone: Settings › Privacy & Security › Location Services › Safari Websites › "While Using the App". Then in Safari tap the "aA" button › Website Settings › Location › Allow. Then tap Check location on the home screen.'
+        : 'Location is blocked for this site, so there\'s no speed or distance. Allow location in your browser\'s site settings, then tap Check location on the home screen.';
     const PHONE_LABELS = { 'mount-solid': 'Solid mount', 'mount-wobbly': 'Wobbly mount', hand: 'In a hand', loose: 'Loose', pocket: 'Pocket or bag' };
 
     let toastTimer = null;
@@ -552,6 +555,8 @@
 
         const chips = [];
         chips.push(rec.hz >= 30 ? chip('Motion ' + rec.hz + ' Hz', 'ok') : rec.hz > 0 ? chip('Motion ' + rec.hz + ' Hz', 'warn') : chip('No motion data', 'bad'));
+        if (meta.gpsStatus === 'active' && localStorage.getItem('hmd.location') !== 'ok') localStorage.setItem('hmd.location', 'ok');
+        if (meta.gpsStatus === 'error:1' && localStorage.getItem('hmd.location') !== 'blocked') localStorage.setItem('hmd.location', 'blocked');
         if (meta.gpsStatus === 'active' && fresh) chips.push(chip('GPS ±' + Math.round(fix.acc) + ' m', fix.acc <= 30 ? 'ok' : 'warn'));
         else if (meta.gpsStatus === 'error:1') {
             chips.push(chip('Location blocked', 'bad'));
@@ -596,6 +601,7 @@
         window.removeEventListener('beforeunload', onBeforeUnload);
         try { await r.recorder.stop(); } catch (e) { console.error(e); }
         await renderDriveList();
+        renderLocationStatus();
         showScreen('Home');
         openRating(r.id);
     }
@@ -924,29 +930,63 @@
         const hasMotion = typeof DeviceMotionEvent !== 'undefined';
         $('homeChips').innerHTML = [
             hasMotion ? chip('Motion sensors', 'ok') : chip('No motion sensors', 'bad'),
-            'geolocation' in navigator ? chip('GPS', 'ok').replace('<span ', '<span data-gps="1" ') : chip('No GPS', 'warn'),
+            'geolocation' in navigator ? '<span class="chip" id="gpsChip">GPS</span>' : chip('No GPS', 'warn'),
             'wakeLock' in navigator ? chip('Keeps screen on', 'ok') : chip('Keep the screen on yourself', 'warn')
         ].join('');
         $('sensorNotice').hidden = hasMotion && window.isSecureContext;
         checkLocationPermission();
     }
 
-    // Warn before the drive if location is already blocked
+    // ==================== LOCATION STATUS ====================
+    // Browsers often can't say in advance whether location will work: with
+    // location switched off for Safari websites, iOS still reports "prompt"
+    // and then refuses instantly. So remember what actually happened last
+    // time, and only show green once location has really worked.
+    let locationPerm = null;   // 'granted' | 'denied' | 'prompt' | null (unknown)
+
+    function setLocationOutcome(outcome) {   // 'ok' | 'blocked'
+        localStorage.setItem('hmd.location', outcome);
+        renderLocationStatus();
+    }
+
+    function renderLocationStatus() {
+        const c = $('gpsChip');
+        if (!c) return;
+        const last = localStorage.getItem('hmd.location');
+        const blocked = locationPerm === 'denied' || (locationPerm !== 'granted' && last === 'blocked');
+        const ok = !blocked && (locationPerm === 'granted' || last === 'ok');
+        c.className = 'chip ' + (blocked ? 'bad' : ok ? 'ok' : '');
+        c.textContent = blocked ? 'Location blocked' : ok ? 'GPS' : 'GPS: not checked yet';
+        $('locationNoticeText').textContent = LOCATION_HELP;
+        $('locationNotice').hidden = !blocked;
+        $('btnCheckLocation').hidden = ok;
+    }
+
     async function checkLocationPermission() {
+        renderLocationStatus();
         if (!navigator.permissions || !navigator.permissions.query) return;
         try {
             const st = await navigator.permissions.query({ name: 'geolocation' });
-            const update = () => {
-                const blocked = st.state === 'denied';
-                $('locationNotice').textContent = LOCATION_HELP;
-                $('locationNotice').hidden = !blocked;
-                const gpsChip = [...$('homeChips').children].find(c => c.dataset.gps);
-                if (gpsChip) { gpsChip.className = 'chip ' + (blocked ? 'bad' : 'ok'); gpsChip.textContent = blocked ? 'Location blocked' : 'GPS'; }
-            };
+            const update = () => { locationPerm = st.state; renderLocationStatus(); };
             update();
             st.onchange = update;
         } catch (e) { /* not supported for geolocation in this browser */ }
     }
+
+    $('btnCheckLocation').addEventListener('click', () => {
+        const b = $('btnCheckLocation');
+        b.disabled = true;
+        b.textContent = 'Checking…';
+        navigator.geolocation.getCurrentPosition(() => {
+            b.disabled = false; b.textContent = 'Check location';
+            setLocationOutcome('ok');
+            toast('Location works');
+        }, err => {
+            b.disabled = false; b.textContent = 'Check location';
+            if (err.code === 1) { setLocationOutcome('blocked'); toast('Location is still blocked'); }
+            else { setLocationOutcome('ok'); toast('Location allowed, but no signal here yet'); }
+        }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 });
+    });
 
     $('btnStart').addEventListener('click', startDrive);
 
