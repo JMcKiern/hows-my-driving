@@ -5,7 +5,7 @@ Drop exported drive files (`drive-*.json.gz` or `.json`) in this folder, then ru
 ```sh
 node tools/replay.js                      # score every drive, compare with the ratings
 node tools/replay.js --save runs/base.json
-# ...change scoring.js...
+# ...change a file in scoring/ (and bump its VERSION)...
 node tools/replay.js --compare runs/base.json
 ```
 
@@ -15,7 +15,8 @@ git-ignored apart from this README. The repo is public: don't commit drives here
 ## Workflow for changing the scoring
 
 1. Save a baseline run (`--save`).
-2. Change `scoring.js` and bump `VERSION`.
+2. Change a file in `scoring/` and bump its `VERSION`, or add a new file
+   for a new idea. Run `node tools/check-scoring.js` too.
 3. Run with `--compare`. Accept the change only if agreement goes up on the
    **tuning** set. Then check the **holdout** set hasn't got worse. Never
    tune while looking at holdout numbers, or they stop telling you anything.

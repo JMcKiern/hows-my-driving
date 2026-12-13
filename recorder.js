@@ -1,6 +1,6 @@
 // Raw drive recording: every DeviceMotion event at full rate, GPS fixes and
 // timestamped marks, stored in IndexedDB so drives can be replayed offline
-// through scoring.js (see tools/replay.js and drives/README.md).
+// through the scoring in scoring/ (see tools/replay.js and drives/README.md).
 (function (root) {
     'use strict';
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// Replay recorded drives through scoring.js and measure how well the scores
-// agree with the human ratings.
+// Replay recorded drives through every scoring version in scoring/ and
+// measure how well each agrees with the human ratings.
 //
 //   node tools/replay.js [files or folders...]   (default: drives/)
 //
 // Options:
+//   --algo <name>      the version to report in detail and save/compare
+//                      (default: horizontal). Every version is scored.
 //   --save <file>      write per-drive results + metrics to a JSON file
 //   --compare <file>   compare against a previously saved run: shows the
 //                      change in agreement and the drives whose score moved most
@@ -23,16 +25,19 @@ const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 
-const scoring = require(path.join(__dirname, '..', 'scoring.js'));
+const SCORING_DIR = path.join(__dirname, '..', 'scoring');
+const algorithms = fs.readdirSync(SCORING_DIR).filter(f => f.endsWith('.js')).sort()
+    .map(f => require(path.join(SCORING_DIR, f)));
 
 const FORMAT = 'hows-my-driving/drive';
 
 // ---------- args ----------
 function parseArgs(argv) {
-    const opts = { inputs: [], save: null, compare: null, holdout: 0.2, verbose: false };
+    const opts = { inputs: [], algo: 'horizontal', save: null, compare: null, holdout: 0.2, verbose: false };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
-        if (a === '--save') opts.save = argv[++i];
+        if (a === '--algo') opts.algo = argv[++i];
+        else if (a === '--save') opts.save = argv[++i];
         else if (a === '--compare') opts.compare = argv[++i];
         else if (a === '--holdout') opts.holdout = parseFloat(argv[++i]);
         else if (a === '--verbose' || a === '-v') opts.verbose = true;
@@ -155,10 +160,22 @@ function fmtDuration(ms) {
 }
 
 // ---------- main ----------
+function fmtFeatures(features) {
+    return Object.entries(features || {})
+        .map(([k, v]) => k + '=' + (typeof v === 'number' ? fmt(v, Math.abs(v) >= 10 ? 0 : 2) : v))
+        .join(' ');
+}
+
 function main() {
     const opts = parseArgs(process.argv.slice(2));
     if (opts.help) {
-        console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 19).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+        console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 21).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+        return;
+    }
+    const main = algorithms.find(a => a.NAME === opts.algo);
+    if (!main) {
+        console.log(`Unknown --algo ${opts.algo}. Available: ${algorithms.map(a => a.NAME).join(', ')}`);
+        process.exitCode = 1;
         return;
     }
 
@@ -182,7 +199,8 @@ function main() {
             results.splice(results.findIndex(r => r.id === drive.id), 1);
         }
         seen.set(drive.id, { file: path.basename(file), rating: drive.rating });
-        const s = scoring.scoreDrive(drive.motion);
+        const scores = {};
+        for (const a of algorithms) scores[a.NAME] = a.scoreDrive(drive);
         const rating = drive.rating && typeof drive.rating.overall === 'number' ? drive.rating.overall : null;
         results.push({
             id: drive.id,
@@ -195,62 +213,68 @@ function main() {
             phone: drive.rating ? drive.rating.phone : null,
             comment: drive.rating ? drive.rating.comment : '',
             appVersion: drive.appVersion || 'unknown',
-            score: s.score,
-            vdvX: s.vdvX, vdvY: s.vdvY, vdvZ: s.vdvZ, vdvTotal: s.vdvTotal,
-            calibrated: s.calibrated,
-            samples: drive.motion.t.length,
-            gpsFixes: (drive.gps || []).length,
+            scores,
+            score: scores[main.NAME].score,
             holdout: isHoldout(drive.id, opts.holdout)
         });
     }
 
     results.sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
 
-    // Per-drive table
+    // Per-drive table: one score column per algorithm, features of the main one
     if (opts.verbose || results.length <= 40) {
-        console.log(`\nScoring ${scoring.VERSION}: ${results.length} drive(s)\n`);
-        console.log(pad('drive', 22) + pad('set', 8) + lpad('dur', 6) + lpad('rating', 7) + lpad('score', 6) +
-            lpad('vdvX', 6) + lpad('vdvY', 6) + lpad('vdvZ', 6) + '  ' + pad('phone', 13) + pad('rated by', 10) + 'comment');
+        console.log(`\n${results.length} drive(s). Scores from: ${algorithms.map(a => a.VERSION).join(', ')}\n`);
+        console.log(pad('drive', 18) + pad('set', 8) + lpad('dur', 6) + lpad('rating', 7) +
+            algorithms.map(a => lpad(a.NAME.slice(0, 10), 11)).join('') + '  ' + pad('phone', 13) + pad('rated by', 9) + 'comment');
         for (const r of results) {
             console.log(
-                pad((r.startedAt || '').replace('T', ' ').slice(0, 16) + (r.complete ? '' : '*'), 22) +
+                pad((r.startedAt || '').replace('T', ' ').slice(0, 16) + (r.complete ? '' : '*'), 18) +
                 pad(r.holdout ? 'holdout' : 'tuning', 8) +
                 lpad(fmtDuration(r.durationMs || 0), 6) +
                 lpad(r.rating === null ? '–' : r.rating, 7) +
-                lpad(r.score, 6) +
-                lpad(fmt(r.vdvX), 6) + lpad(fmt(r.vdvY), 6) + lpad(fmt(r.vdvZ), 6) + '  ' +
-                pad(r.phone || '–', 13) + pad(r.ratedBy || '–', 10) +
-                (r.comment || '').replace(/\s+/g, ' ').slice(0, 60)
+                algorithms.map(a => lpad(r.scores[a.NAME].score, 11)).join('') + '  ' +
+                pad(r.phone || '–', 13) + pad(r.ratedBy || '–', 9) +
+                (r.comment || '').replace(/\s+/g, ' ').slice(0, 50)
             );
         }
         if (results.some(r => !r.complete)) console.log('  * recording did not finish cleanly');
+        console.log(`\n${main.VERSION} details:`);
+        for (const r of results) {
+            console.log('  ' + pad((r.startedAt || '').replace('T', ' ').slice(0, 16), 18) + fmtFeatures(r.scores[main.NAME].features));
+        }
+    }
+
+    console.log('\nAgreement with human ratings');
+    for (const a of algorithms) {
+        const withScore = results.map(r => Object.assign({}, r, { score: r.scores[a.NAME].score }));
+        console.log(`  ${a.VERSION}${a.REFERENCE ? ' (reference)' : ''}`);
+        console.log('    tuning:   ' + fmtMetrics(metrics(withScore.filter(r => !r.holdout))));
+        console.log('    holdout:  ' + fmtMetrics(metrics(withScore.filter(r => r.holdout))));
+        console.log('    all:      ' + fmtMetrics(metrics(withScore)));
     }
 
     const all = metrics(results);
     const tuning = metrics(results.filter(r => !r.holdout));
     const holdout = metrics(results.filter(r => r.holdout));
-    console.log(`\nAgreement with human ratings (${scoring.VERSION})`);
-    console.log('  tuning:   ' + fmtMetrics(tuning));
-    console.log('  holdout:  ' + fmtMetrics(holdout));
-    console.log('  all:      ' + fmtMetrics(all));
 
     const groups = {};
     for (const r of results) if (r.rating !== null) (groups[r.phone || 'unknown'] = groups[r.phone || 'unknown'] || []).push(r);
     if (Object.keys(groups).length > 1) {
-        console.log('\nBy phone placement:');
+        console.log(`\nBy phone placement (${main.VERSION}):`);
         for (const [k, rs] of Object.entries(groups)) console.log('  ' + pad(k, 14) + fmtMetrics(metrics(rs)));
     }
     const byRater = {};
     for (const r of results) if (r.rating !== null) (byRater[r.ratedBy || 'unnamed'] = byRater[r.ratedBy || 'unnamed'] || []).push(r);
     if (Object.keys(byRater).length > 1) {
-        console.log('\nBy rater (people use the scale differently; mean rating shows their bias):');
+        console.log(`\nBy rater (${main.VERSION}; people use the scale differently, mean rating shows their bias):`);
         for (const [k, rs] of Object.entries(byRater)) {
             console.log('  ' + pad(k, 14) + 'mean rating ' + fmt(mean(rs.map(r => r.rating)), 1) + '  ' + fmtMetrics(metrics(rs)));
         }
     }
 
     const run = {
-        version: scoring.VERSION,
+        algorithm: main.NAME,
+        version: main.VERSION,
         createdAt: new Date().toISOString(),
         metrics: { tuning, holdout, all },
         drives: results.map(r => ({ id: r.id, file: r.file, rating: r.rating, score: r.score, holdout: r.holdout }))
@@ -259,6 +283,9 @@ function main() {
     if (opts.compare) {
         const prev = JSON.parse(fs.readFileSync(opts.compare, 'utf8'));
         console.log(`\nCompared with ${path.basename(opts.compare)} (${prev.version}, ${prev.createdAt}):`);
+        if (prev.algorithm && prev.algorithm !== main.NAME) {
+            console.log(`  Note: that run was for ${prev.algorithm}, this one is ${main.NAME}.`);
+        }
         for (const set of ['tuning', 'holdout', 'all']) {
             const a = prev.metrics[set], b = run.metrics[set];
             const d = (x, y) => (x === null || y === null ? '–' : (y - x >= 0 ? '+' : '') + fmt(y - x));
